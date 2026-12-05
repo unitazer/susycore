@@ -1,149 +1,117 @@
 #version 330 core
 
 in vec3 v_rayDir;
-out vec4 FragColor;
+out vec4 fragColor;
 
-uniform vec3  u_hostCenter;
-uniform float u_hostRadius;
-uniform vec3  u_ringNormal;
+uniform vec3 u_planetPos;
+uniform float u_planetRadius;
+uniform vec3 u_ringNormal;
 uniform float u_ringInner;
 uniform float u_ringOuter;
-uniform float u_ringThickness;
-uniform vec3  u_ringColor;
-uniform vec3  u_sunDir;
-uniform vec3  u_sunColor;
-uniform float u_fromSurface;
+uniform float u_profileInner;
+uniform float u_profileOuter;
+uniform vec3 u_ringColor;
+uniform float u_ringAlpha;
+uniform int u_mode;
+uniform sampler2D u_profileTex;
+uniform float u_time;
+uniform vec3 u_sunDir;
+uniform int u_hasSun;
 
-vec2 raySphere(vec3 ro, vec3 rd, vec3 c, float r) {
-    vec3 f = ro - c;
-    float b = dot(rd, f);
-    float d = b * b - dot(f, f) + r * r;
-    if (d < 0.0) return vec2(1e20, -1e20);
-    float s = sqrt(d);
-    return vec2(-b - s, -b + s);
+float saturate(float v) { return clamp(v, 0.0, 1.0); }
+
+vec2 raySphere(vec3 ro, vec3 rd, vec3 center, float radius) {
+    vec3 oc = ro - center;
+    float b = dot(oc, rd);
+    float c = dot(oc, oc) - radius * radius;
+    float h = b * b - c;
+    if (h < 0.0) return vec2(-1.0);
+    h = sqrt(h);
+    return vec2(-b - h, -b + h);
+}
+
+vec3 ringTint(float t) {
+
+    vec3 cRing = vec3(0.86, 0.84, 0.90);
+    vec3 bRing = vec3(1.04, 0.99, 0.90);
+    vec3 cd    = vec3(0.92, 0.90, 0.88);
+    vec3 aRing = vec3(0.98, 0.96, 0.90);
+    vec3 fRing = vec3(0.95, 0.93, 0.92);
+
+    vec3 tint = cRing;
+    tint = mix(tint, bRing, smoothstep(0.10, 0.28, t));
+    tint = mix(tint, bRing, smoothstep(0.28, 0.62, t));
+    tint = mix(tint, cd,    smoothstep(0.62, 0.69, t));
+    tint = mix(tint, aRing, smoothstep(0.69, 0.76, t));
+    tint = mix(tint, aRing, smoothstep(0.76, 0.95, t));
+    tint = mix(tint, fRing, smoothstep(0.95, 1.00, t));
+    return tint;
 }
 
 void main() {
-    vec3 ro = vec3(0.0);
     vec3 rd = normalize(v_rayDir);
+    vec3 n = normalize(u_ringNormal);
+    float denom = dot(rd, n);
+    if (abs(denom) < 1e-5) discard;
 
-    vec3 hostCenter = u_hostCenter;
-    float hostRadius = u_hostRadius;
-    vec3 normal = normalize(u_ringNormal);
-    float halfThick = 0.5 * u_ringThickness;
+    float tRing = dot(u_planetPos, n) / denom;
+    if (tRing <= 0.0) discard;
 
-    vec3 m = ro - hostCenter;
-    float mDotN = dot(m, normal);
-    float rdDotN = dot(rd, normal);
-    vec3 mPerp = m - normal * mDotN;
-    vec3 rdPerp = rd - normal * rdDotN;
-    float a = dot(rdPerp, rdPerp);
-    float b = 2.0 * dot(mPerp, rdPerp);
+    vec3 hit = rd * tRing;
+    vec3 rel = hit - u_planetPos;
+    float r = length(rel);
+    float aaR = max(fwidth(r), u_planetRadius * 0.0004);
+    if (r < u_ringInner - aaR || r > u_ringOuter + aaR) discard;
 
-    float tSlab0 = -1e20;
-    float tSlab1 = 1e20;
-    if (abs(rdDotN) > 1e-7) {
-        float ta = (-halfThick - mDotN) / rdDotN;
-        float tb = (halfThick - mDotN) / rdDotN;
-        tSlab0 = min(ta, tb);
-        tSlab1 = max(ta, tb);
-    } else if (abs(mDotN) > halfThick) {
-        discard;
+    vec2 tPlanet = raySphere(vec3(0.0), rd, u_planetPos, u_planetRadius);
+    bool planetHit = tPlanet.x > 0.0;
+    bool behindPlanet = planetHit && tRing > tPlanet.x + u_planetRadius * 0.002;
+
+    if (u_mode == 0 && !behindPlanet) discard;
+    if (u_mode == 1 && behindPlanet) discard;
+
+    float profileSpan = max(0.0001, (u_profileOuter - u_profileInner));
+    float profileT = clamp((r - u_profileInner) / profileSpan, 0.0, 1.0);
+    vec4 profile = texture(u_profileTex, vec2(profileT, 0.5));
+
+    float fwT = fwidth(profileT);
+    if (fwT > 1e-5) {
+        vec2 duv = vec2(clamp(fwT * 0.35, 0.0, 0.02), 0.0);
+        vec2 duv2 = vec2(clamp(fwT * 0.75, 0.0, 0.04), 0.0);
+        vec4 p0 = texture(u_profileTex, vec2(clamp(profileT - duv.x, 0.0, 1.0), 0.5));
+        vec4 p1 = texture(u_profileTex, vec2(clamp(profileT + duv.x, 0.0, 1.0), 0.5));
+        vec4 p2 = texture(u_profileTex, vec2(clamp(profileT - duv2.x, 0.0, 1.0), 0.5));
+        vec4 p3 = texture(u_profileTex, vec2(clamp(profileT + duv2.x, 0.0, 1.0), 0.5));
+        profile = profile * 0.40 + (p0 + p1) * 0.20 + (p2 + p3) * 0.10;
     }
 
-    float tOut0 = -1e20;
-    float tOut1 = 1e20;
-    float cOut = dot(mPerp, mPerp) - u_ringOuter * u_ringOuter;
-    if (a > 1e-12) {
-        float disc = b * b - 4.0 * a * cOut;
-        if (disc < 0.0) discard;
-        float s = sqrt(disc);
-        tOut0 = (-b - s) / (2.0 * a);
-        tOut1 = (-b + s) / (2.0 * a);
-    } else if (cOut > 0.0) {
-        discard;
-    }
+    if (profile.a <= 0.001) discard;
 
-    float t0 = max(tSlab0, tOut0);
-    float t1 = min(tSlab1, tOut1);
-    if (t0 >= t1) discard;
+    float micro = 0.97 + 0.03 * sin(r / max(u_planetRadius, 0.0001) * 180.0);
+    float micro2 = 0.985 + 0.015 * sin(r / max(u_planetRadius, 0.0001) * 620.0 + 0.7);
 
-    float cIn = dot(mPerp, mPerp) - u_ringInner * u_ringInner;
-    float tNear = t0;
-    float tFar = t1;
-    bool hasGap = false;
-    float g0 = t0;
-    float g1 = t1;
-    if (a > 1e-12) {
-        float discIn = b * b - 4.0 * a * cIn;
-        if (discIn >= 0.0) {
-            float sIn = sqrt(discIn);
-            g0 = max((-b - sIn) / (2.0 * a), t0);
-            g1 = min((-b + sIn) / (2.0 * a), t1);
-            hasGap = (g1 > g0);
-        }
-    } else if (cIn < 0.0) {
-        discard;
-    }
+    vec3 base = profile.rgb;
+    float luma = dot(base, vec3(0.299, 0.587, 0.114));
+    base = mix(vec3(luma), base, 1.25);
+    vec3 color = base * ringTint(profileT) * u_ringColor * micro * micro2;
 
-    const float EPS = 1e-4;
-    if (hasGap) {
-        bool visFront = (g0 > t0) && (g0 > EPS);
-        bool visBack = (t1 > g1) && (t1 > EPS);
-        if (visFront) {
-            tNear = t0;
-            tFar = g0;
-        } else if (visBack) {
-            tNear = g1;
-            tFar = t1;
-        } else {
-            discard;
+    float light = (u_mode == 0) ? 0.82 : 1.0;
+    if (u_hasSun == 1) {
+        vec3 l = normalize(u_sunDir);
+        float ndl = abs(dot(n, l));
+        light *= 0.25 + 0.75 * ndl;
+        vec3 shadowOrigin = hit + l * (u_planetRadius * 0.002);
+        vec2 sh = raySphere(shadowOrigin, l, u_planetPos, u_planetRadius);
+        if (sh.x > 0.0) {
+            light *= 0.08;
         }
     }
 
-    if (tFar <= EPS) discard;
-    float tNearClamped = max(tNear, 0.0);
-    float tSample = (tNearClamped + tFar) * 0.5;
+    float alpha = profile.a * u_ringAlpha;
 
-    vec3 fromCenter = ro + rd * tSample - hostCenter;
-    float yOff = dot(fromCenter, normal);
-    float dist = length(fromCenter - normal * yOff);
+    float edge = smoothstep(u_ringInner - aaR, u_ringInner + aaR, r) *
+                 (1.0 - smoothstep(u_ringOuter - aaR, u_ringOuter + aaR, r));
+    alpha *= edge;
 
-    vec2 hostHit = raySphere(ro, rd, hostCenter, hostRadius);
-    if (hostHit.y > EPS && hostHit.x < tNearClamped) {
-        discard;
-    }
-
-    float radial = (dist - u_ringInner) / (u_ringOuter - u_ringInner);
-
-    float ringDensity = mix(1.0, 0.4, smoothstep(0.0, 1.0, radial));
-    ringDensity *= 0.9 + 0.1 * sin(radial * 20.0);
-
-    vec3 toSun = normalize(u_sunDir);
-
-    vec3 f = fromCenter;
-    float sb = dot(toSun, f);
-    float sc = dot(f, f) - hostRadius * hostRadius;
-    float sdisc = sb * sb - sc;
-    float shadow = 1.0;
-    if (sdisc >= 0.0) {
-        float ss = sqrt(sdisc);
-        float tShadow = -sb - ss;
-        if (tShadow > EPS) {
-            shadow = 0.0;
-        }
-    }
-
-    float light = shadow;
-    float ambient = 0.25;
-
-    vec3 color = u_ringColor * (ambient + (1.0 - ambient) * light) * ringDensity * u_sunColor;
-
-    float edgeFade = smoothstep(u_ringInner, u_ringInner + (u_ringOuter - u_ringInner) * 0.05, dist) *
-                     (1.0 - smoothstep(u_ringOuter - (u_ringOuter - u_ringInner) * 0.05, u_ringOuter, dist));
-
-    float pathLen = tFar - tNearClamped;
-    float depthScale = pathLen / (2.0 * halfThick);
-
-    FragColor = vec4(color, ringDensity * edgeFade * depthScale);
+    fragColor = vec4(color * light, saturate(alpha));
 }

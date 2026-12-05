@@ -1,5 +1,8 @@
 package supersymmetry.api.space;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
@@ -196,5 +199,146 @@ public class Orbit {
         double angularSeparation = distPerp / distToOccluder;
 
         return angularSeparation < angularRadiusOccluder + angularRadiusSun;
+    }
+
+    public static List<Star> findStars(CelestialObject body) {
+        Star primary = body.findPrimaryStar();
+        List<Star> stars = new ArrayList<>();
+        if (primary == null) return stars;
+        stars.add(primary);
+        collectChildStars(primary.getParentBody(), stars);
+        return stars;
+    }
+
+    private static void collectChildStars(CelestialObject system, List<Star> stars) {
+        if (system == null) return;
+        for (CelestialObject child : system.getChildBodies()) {
+            if (child instanceof Star && !stars.contains(child)) {
+                stars.add((Star) child);
+            }
+            collectChildStars(child, stars);
+        }
+    }
+
+    public static double planetRadiusBlocks(double planetRadiusEarthRadii) {
+        return 400000.0 * planetRadiusEarthRadii / Math.PI;
+    }
+
+    public static double altitudeBlocks(double posY) {
+        // TODO use per dimension sea level maybe if thats a thing
+        return posY - 64.0;
+    }
+
+    public static Vec3d observerPositionAU(CelestialObject ground, double posX, double posY, double posZ,
+                                           double worldTime) {
+        Vec3d groundPos = computeAbsolutePosition(ground, worldTime);
+        Vec3d zenith = getLocalUp(ground, posX, posZ, worldTime);
+        double radiusBlocks = planetRadiusBlocks(ground.getRadius());
+        double h = Math.max(-radiusBlocks * 0.25, altitudeBlocks(posY));
+        double observerRadiusAU = ground.getRadiusAU() * (1.0 + h / radiusBlocks);
+        return groundPos.add(zenith.scale(observerRadiusAU));
+    }
+
+    public static boolean isEclipsed(CelestialObject ground, Star star, Vec3d observerPos, double worldTime) {
+        Vec3d sunPos = computeAbsolutePosition(star, worldTime);
+        Vec3d toSun = sunPos.subtract(observerPos);
+        double distToSun = toSun.length();
+        if (distToSun < 1e-15) return false;
+        Vec3d toSunDir = toSun.scale(1.0 / distToSun);
+        double angularRadiusSun = star.getRadiusAU() / distToSun;
+
+        for (CelestialObject child : ground.getChildBodies()) {
+            if (isOccluding(child, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
+                return true;
+        }
+
+        CelestialObject parent = ground.getParentBody();
+        if (parent != null && !(parent instanceof Star)) {
+            if (isOccluding(parent, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static double smoothstep(double edge0, double edge1, double x) {
+        double t = MathHelper.clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
+    public static double solarVisibility(CelestialObject ground, Star star, Vec3d zenith, double altitudeB,
+                                         Vec3d observerPos, double worldTime) {
+        Vec3d sunPos = computeAbsolutePosition(star, worldTime);
+        Vec3d toSun = sunPos.subtract(observerPos);
+        double distToSun = toSun.length();
+        if (distToSun < 1e-15) return 0.0;
+        Vec3d sunDir = toSun.scale(1.0 / distToSun);
+
+        double sinAlt = zenith.dotProduct(sunDir);
+        double r = planetRadiusBlocks(ground.getRadius());
+        double h = Math.max(0.0, altitudeB);
+        double ratio = MathHelper.clamp(r / (r + h), 0.0, 1.0);
+        double horizonDip = Math.acos(ratio);
+        double sunAngularRadius = star.getRadiusAU() / distToSun;
+        double altAngle = Math.asin(MathHelper.clamp(sinAlt, -1.0, 1.0));
+        double horizonVisibility = smoothstep(-horizonDip - sunAngularRadius, -horizonDip + sunAngularRadius, altAngle);
+        if (horizonVisibility <= 0.0) return 0.0;
+        if (isEclipsed(ground, star, observerPos, worldTime)) return 0.0;
+        return horizonVisibility;
+    }
+
+    // W/m^2
+    public static double solarIrradiance(CelestialObject ground, double posX, double posY, double posZ,
+                                         double worldTime) {
+        List<Star> stars = findStars(ground);
+        if (stars.isEmpty()) return 0.0;
+        Vec3d zenith = getLocalUp(ground, posX, posZ, worldTime);
+        Vec3d observerPos = observerPositionAU(ground, posX, posY, posZ, worldTime);
+        double altitudeB = altitudeBlocks(posY);
+        double total = 0.0;
+        for (Star star : stars) {
+            Vec3d sunPos = computeAbsolutePosition(star, worldTime);
+            Vec3d toSun = sunPos.subtract(observerPos);
+            double distAU = toSun.length();
+            if (distAU < 1e-15) continue;
+            Vec3d sunDir = toSun.scale(1.0 / distAU);
+            double visibility = solarVisibility(ground, star, zenith, altitudeB, observerPos, worldTime);
+            if (visibility <= 0.0) continue;
+            double luminosityRelative = Math.pow(Math.max(0.0, star.getMass()), 3.5);
+            double irradiance = 1361.0 * luminosityRelative / (distAU * distAU);
+            double incidence = Math.max(0.0, zenith.dotProduct(sunDir));
+            total += irradiance * visibility * incidence;
+        }
+        return total;
+    }
+
+    // W/m^2
+    public static double solarIrradianceDirect(CelestialObject ground, double posX, double posY, double posZ,
+                                               double worldTime) {
+        List<Star> stars = findStars(ground);
+        if (stars.isEmpty()) return 0.0;
+        Vec3d zenith = getLocalUp(ground, posX, posZ, worldTime);
+        Vec3d observerPos = observerPositionAU(ground, posX, posY, posZ, worldTime);
+        double altitudeB = altitudeBlocks(posY);
+        double total = 0.0;
+        for (Star star : stars) {
+            Vec3d sunPos = computeAbsolutePosition(star, worldTime);
+            Vec3d toSun = sunPos.subtract(observerPos);
+            double distAU = toSun.length();
+            if (distAU < 1e-15) continue;
+            double visibility = solarVisibility(ground, star, zenith, altitudeB, observerPos, worldTime);
+            if (visibility <= 0.0) continue;
+            double luminosityRelative = Math.pow(Math.max(0.0, star.getMass()), 3.5);
+            total += 1361.0 * luminosityRelative / (distAU * distAU) * visibility;
+        }
+        return total;
+    }
+
+    public static float solarBrightnessPerceived(CelestialObject ground, double posX, double posY, double posZ,
+                                                 double worldTime) {
+        double irradiance = solarIrradianceDirect(ground, posX, posY, posZ, worldTime);
+        double normalized = irradiance / 1361.0;
+        double compressed = normalized / (normalized + 0.35);
+        return (float) MathHelper.clamp(compressed, 0.0, 1.0);
     }
 }

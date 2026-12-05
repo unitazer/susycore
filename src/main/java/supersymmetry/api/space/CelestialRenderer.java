@@ -20,15 +20,28 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
 
 import supersymmetry.api.space.dimension.WorldProviderSpace;
+import supersymmetry.api.space.render.PlanetRenderContext;
+import supersymmetry.api.space.render.RingParams;
+import supersymmetry.api.space.render.SpaceBodyRenderer;
+import supersymmetry.api.space.render.SpaceLayer;
+import supersymmetry.api.space.render.SpaceRenderContext;
 import supersymmetry.client.shaders.ShaderManager;
+import supersymmetry.client.shaders.space.atmosphere.SurfaceAtmosphereLayer;
+import supersymmetry.client.shaders.space.ring.RingRenderLayer;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
 public class CelestialRenderer extends IRenderHandler {
 
-    private final Map<CelestialObject, BodyRenderer> renderers = new HashMap<>();
+    private final Map<CelestialObject, SpaceBodyRenderer> renderers = new HashMap<>();
+    private final SurfaceAtmosphereLayer surfaceAtmosphereLayer = new SurfaceAtmosphereLayer();
+    private final RingRenderLayer ringLayer = new RingRenderLayer();
 
-    public void registerRenderer(CelestialObject body, BodyRenderer renderer) {
+    public void registerRenderer(CelestialObject body, SpaceBodyRenderer renderer) {
         renderers.put(body, renderer);
+    }
+
+    public void registerRenderer(CelestialObject body, SpaceLayer... layers) {
+        renderers.put(body, new SpaceBodyRenderer(layers));
     }
 
     @Override
@@ -38,8 +51,6 @@ public class CelestialRenderer extends IRenderHandler {
 
         float[] viewMat = ShaderUtils.getMatrix(GL11.GL_MODELVIEW_MATRIX);
         float[] projMat = ShaderUtils.getMatrix(GL11.GL_PROJECTION_MATRIX);
-
-        renderSkyBackground();
 
         // multiply this to make stuff move around faster
         // note that the dimension brightness doesnt depend on this value
@@ -57,7 +68,7 @@ public class CelestialRenderer extends IRenderHandler {
         if (ground != null) {
             viewerBody = ground;
             viewerPos = Orbit.computeAbsolutePosition(ground, worldTime);
-            localUp = computeLocalUp(mc, ground);
+            localUp = computeLocalUp(mc, ground, worldTime);
             spinAxis = ground.getRotationAxis();
             spinAngle = ground.getRotationAngle(worldTime);
         } else {
@@ -86,25 +97,26 @@ public class CelestialRenderer extends IRenderHandler {
         candidates.sort(Comparator.comparingDouble((CelestialObject body) -> positions.get(body)
                 .subtract(viewerPos).length()).reversed());
 
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        renderSkyBackground();
+
+        SpaceRenderContext frame = new SpaceRenderContext(worldTime, viewMat, projMat, localUp);
+
         GlStateManager.disableFog();
         GlStateManager.disableLighting();
         GlStateManager.disableAlpha();
         GlStateManager.disableCull();
-        GL11.glEnable(GL11.GL_CULL_FACE);
-        GL11.glCullFace(GL11.GL_FRONT);
+        GlStateManager.cullFace(GlStateManager.CullFace.FRONT);
+        GlStateManager.enableCull();
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();
-        GlStateManager.blendFunc(
-                GlStateManager.SourceFactor.SRC_ALPHA,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 
         for (CelestialObject body : candidates) {
             if (body == ground) continue;
 
-            BodyRenderer renderer = renderers.get(body);
+            SpaceBodyRenderer renderer = renderers.get(body);
             if (renderer == null) continue;
 
             Vec3d bodyPos = positions.get(body);
@@ -116,13 +128,22 @@ public class CelestialRenderer extends IRenderHandler {
             Vec3d mcDir = Orbit.normalizeSafe(Orbit.rotateToLocalFrame(relative, localUp));
             if (mcDir.lengthSquared() < 1e-12) continue;
 
-            Vec3d lookVec = mc.player.getLook(partialTicks);
-            if (mcDir.dotProduct(lookVec) < -0.1) continue;
-            if (isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates)) continue;
-
             double bodyRadiusAU = body.getRadiusAU();
+            RingParams ringParams = body.getRingParams();
+            double cullRadiusAU = bodyRadiusAU;
+            if (ringParams != null) {
+                cullRadiusAU = Math.max(cullRadiusAU, bodyRadiusAU * ringParams.outerRadius);
+            }
+            double cullScale = (body instanceof Star) ? 25.0 : 1.15;
+            cullRadiusAU *= cullScale;
             double angularRatio = Math.min(1.0, bodyRadiusAU / distAU);
             double angularSizeDeg = Math.toDegrees(2.0 * Math.asin(angularRatio));
+            double cullAngularRatio = Math.min(1.0, cullRadiusAU / distAU);
+            double cullAngularRadiusRad = Math.asin(cullAngularRatio);
+            double pixelRadius = Math.tan(cullAngularRadiusRad) * Math.abs(projMat[5]) * mc.displayHeight * 0.5;
+            if (pixelRadius < 0.6) continue;
+            if (isBehindCamera(mcDir, viewMat, cullAngularRadiusRad)) continue;
+            if (isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates)) continue;
 
             Vec3d bodySpinAxis = body.getRotationAxis();
             if (bodySpinAxis != null) {
@@ -134,55 +155,78 @@ public class CelestialRenderer extends IRenderHandler {
                     spinAngle);
 
             BodyRenderData data = new BodyRenderData(worldTime, body, mcDir, distAU, angularSizeDeg,
-                    bodyRadiusAU, body == primary, false, lights, bodySpinAxis, viewMat, projMat);
+                    bodyRadiusAU, body == primary, lights, bodySpinAxis, viewMat, projMat);
 
-            renderer.render(data);
+            Vec3d hostCenterRender = new Vec3d(mcDir.x * 100f, mcDir.y * 100f, mcDir.z * 100f);
+            float hostRadiusRender = (float) (100f * Math.tan(Math.toRadians(angularSizeDeg / 2.0)));
+            PlanetRenderContext planet = new PlanetRenderContext(data, hostCenterRender, hostRadiusRender, false);
+            if (ringParams != null) {
+                ringLayer.renderBack(frame, planet, ringParams);
+            }
+            renderer.render(frame, planet);
+            if (ringParams != null) {
+                ringLayer.renderFront(frame, planet, ringParams);
+            }
 
             if (!body.getFeatures().isEmpty()) {
-                Vec3d hostCenterRender = new Vec3d(mcDir.x * 100.0, mcDir.y * 100.0, mcDir.z * 100.0);
-                float hostRadiusRender = (float) (100.0 * Math.tan(Math.toRadians(angularSizeDeg / 2.0)));
                 for (CelestialFeature feature : body.getFeatures()) {
                     feature.render(data, hostCenterRender, hostRadiusRender, false, localUp);
                 }
             }
         }
 
-        if (ground != null && !ground.getFeatures().isEmpty()) {
-            Vec3d surfaceLocalUp = Orbit.rotateAboutAxis(
-                    Orbit.surfacePointToLocalUp(mc.player.posX, mc.player.posZ, ground.getRadius()),
-                    ground.getRotationAxis(), -ground.getRotationAngle(worldTime));
-
+        if (ground != null) {
             Vec3d sunRel = Orbit.computeAbsolutePosition(primary, worldTime)
                     .subtract(Orbit.computeAbsolutePosition(ground, worldTime));
             double sunDist = sunRel.length();
-            Vec3d sunDirView = Orbit.toViewDir(sunRel.normalize(), surfaceLocalUp);
+            Vec3d sunDirWorld = sunRel.normalize();
             Vec3d sunColorVec = primary.getColor();
             float intensity = (float) Math.min(1.0, primary.getMass() / (sunDist * sunDist));
             List<StarLight> groundLights = new ArrayList<>();
-            groundLights.add(new StarLight(sunDirView, sunColorVec, intensity));
+            groundLights.add(new StarLight(sunDirWorld, sunColorVec, intensity));
+
+            Vec3d groundSpinAxisView = ground.getRotationAxis();
+            if (groundSpinAxisView != null) {
+                groundSpinAxisView = Orbit.rotateToLocalFrame(groundSpinAxisView, localUp);
+            }
 
             BodyRenderData surfaceData = new BodyRenderData(worldTime, ground, new Vec3d(0, 1, 0), 0.0,
-                    180.0, ground.getRadiusAU(), false, true, groundLights, null, viewMat, projMat);
+                    180.0, ground.getRadiusAU(), false, groundLights, groundSpinAxisView, viewMat, projMat);
 
             float planetRadiusView = 1000.0f;
             Vec3d hostCenterRender = new Vec3d(0, -planetRadiusView, 0);
+            PlanetRenderContext groundContext = new PlanetRenderContext(surfaceData, hostCenterRender,
+                    planetRadiusView, true);
+            RingParams groundRingParams = ground.getRingParams();
 
-            for (CelestialFeature feature : ground.getFeatures()) {
-                feature.render(surfaceData, hostCenterRender, planetRadiusView, true, surfaceLocalUp);
+            if (groundRingParams != null) {
+                ringLayer.renderBack(frame, groundContext, groundRingParams);
+            }
+            surfaceAtmosphereLayer.render(frame, groundContext);
+            if (groundRingParams != null) {
+                ringLayer.renderFront(frame, groundContext, groundRingParams);
+            }
+
+            if (!ground.getFeatures().isEmpty()) {
+                for (CelestialFeature feature : ground.getFeatures()) {
+                    feature.render(surfaceData, hostCenterRender, planetRadiusView, true, localUp);
+                }
             }
         }
 
+        GlStateManager.cullFace(GlStateManager.CullFace.BACK);
         GlStateManager.disableBlend();
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
         GlStateManager.enableCull();
         GlStateManager.enableAlpha();
-        GlStateManager.enableLighting();
+        GlStateManager.enableTexture2D();
         GlStateManager.enableFog();
-        GL11.glPopAttrib();
+        GlStateManager.enableLighting();
     }
 
     private void renderSkyBackground() {
+        boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
         GlStateManager.disableTexture2D();
         GlStateManager.disableBlend();
         GlStateManager.disableCull();
@@ -230,7 +274,21 @@ public class CelestialRenderer extends IRenderHandler {
         GlStateManager.enableCull();
         GlStateManager.depthMask(true);
         GlStateManager.enableTexture2D();
+        if (blendEnabled) {
+            GlStateManager.enableBlend();
+        } else {
+            GlStateManager.disableBlend();
+        }
         GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    private static boolean isBehindCamera(Vec3d dir, float[] viewMat, double angularRadiusRad) {
+        double vx = viewMat[0] * dir.x + viewMat[4] * dir.y + viewMat[8] * dir.z;
+        double vy = viewMat[1] * dir.x + viewMat[5] * dir.y + viewMat[9] * dir.z;
+        double vz = viewMat[2] * dir.x + viewMat[6] * dir.y + viewMat[10] * dir.z;
+        double depth = -vz;
+        double radius = Math.sqrt(vx * vx + vy * vy + vz * vz) * Math.tan(angularRadiusRad);
+        return depth < -radius;
     }
 
     private List<StarLight> computeLights(List<Star> allStars, CelestialObject target,
@@ -260,9 +318,8 @@ public class CelestialRenderer extends IRenderHandler {
         for (Star star : allStars) {
             bodies.add(star);
             for (CelestialObject child : star.getChildBodies()) {
-                if (child != ground) {
-                    bodies.add(child);
-                }
+                if (child == ground) continue;
+                bodies.add(child);
                 if (ground == null) {
                     addDescendants(child, bodies);
                 }
@@ -274,49 +331,14 @@ public class CelestialRenderer extends IRenderHandler {
         return bodies;
     }
 
-    private static List<Star> findAllStars(Star primary) {
-        List<Star> stars = new ArrayList<>();
-        stars.add(primary);
-        if (primary.getParentBody() != null) {
-            for (CelestialObject sibling : primary.getParentBody().getChildBodies()) {
-                if (sibling instanceof Star && sibling != primary) {
-                    stars.add((Star) sibling);
-                }
-            }
+    private static void addDescendants(CelestialObject node, List<CelestialObject> result) {
+        for (CelestialObject child : node.getChildBodies()) {
+            result.add(child);
+            addDescendants(child, result);
         }
-        return stars;
     }
 
-    private static boolean isOccludedBySphere(Vec3d origin, Vec3d toTarget, CelestialObject target,
-                                              Map<CelestialObject, Vec3d> positions,
-                                              List<CelestialObject> allBodies) {
-        for (CelestialObject occluder : allBodies) {
-            if (occluder == target) continue;
-            double r = occluder.getRadiusAU();
-            if (r <= 1e-15) continue;
-            if (raySphereIntersects(origin, toTarget, positions.get(occluder), r)) return true;
-        }
-        return false;
-    }
-
-    private static boolean raySphereIntersects(Vec3d origin, Vec3d toTarget,
-                                               Vec3d sphereCenter, double sphereRadius) {
-        Vec3d oc = origin.subtract(sphereCenter);
-        double a = toTarget.dotProduct(toTarget);
-        double b = 2.0 * oc.dotProduct(toTarget);
-        double c = oc.dotProduct(oc) - sphereRadius * sphereRadius;
-        double disc = b * b - 4.0 * a * c;
-        if (disc < 0) return false;
-
-        double sqrtDisc = Math.sqrt(disc);
-        double t1 = (-b - sqrtDisc) / (2.0 * a);
-        double t2 = (-b + sqrtDisc) / (2.0 * a);
-
-        return (t1 > 0.0 && t1 < 1.0) || (t2 > 0.0 && t2 < 1.0);
-    }
-
-    private static Map<CelestialObject, Vec3d> computeAllPositions(
-                                                                   List<CelestialObject> bodies, double worldTime) {
+    private Map<CelestialObject, Vec3d> computeAllPositions(List<CelestialObject> bodies, double worldTime) {
         Map<CelestialObject, Vec3d> positions = new HashMap<>();
         for (CelestialObject body : bodies) {
             positions.put(body, Orbit.computeAbsolutePosition(body, worldTime));
@@ -324,15 +346,56 @@ public class CelestialRenderer extends IRenderHandler {
         return positions;
     }
 
-    private Vec3d computeLocalUp(Minecraft mc, Planetoid ground) {
-        if (mc.player == null) return new Vec3d(0, 1, 0);
-        return Orbit.surfacePointToLocalUp(mc.player.posX, mc.player.posZ, ground.getRadius());
+    private List<Star> findAllStars(Star primary) {
+        List<Star> stars = new ArrayList<>();
+        stars.add(primary);
+        collectChildStars(primary.getParentBody(), stars);
+        return stars;
     }
 
-    private static void addDescendants(CelestialObject node, List<CelestialObject> result) {
-        for (CelestialObject child : node.getChildBodies()) {
-            result.add(child);
-            addDescendants(child, result);
+    private void collectChildStars(CelestialObject system, List<Star> stars) {
+        if (system == null) return;
+        for (CelestialObject child : system.getChildBodies()) {
+            if (child instanceof Star && !stars.contains(child)) stars.add((Star) child);
+            collectChildStars(child, stars);
         }
+    }
+
+    private boolean isOccludedBySphere(Vec3d viewerPos, Vec3d targetRel,
+                                       CelestialObject target,
+                                       Map<CelestialObject, Vec3d> positions,
+                                       List<CelestialObject> bodies) {
+        double targetDist = targetRel.length();
+        Vec3d targetDir = targetRel.normalize();
+
+        for (CelestialObject other : bodies) {
+            if (other == target) continue;
+
+            Vec3d otherRel = positions.get(other).subtract(viewerPos);
+            double otherDist = otherRel.length();
+            if (otherDist >= targetDist || otherDist < 1e-15) continue;
+
+            double dot = targetDir.dotProduct(otherRel);
+            if (dot <= 0) continue;
+
+            double separation = targetDir.crossProduct(otherRel).length();
+            if (separation < other.getRadiusAU()) return true;
+        }
+        return false;
+    }
+
+    private Vec3d computeLocalUp(Minecraft mc, Planetoid ground, double worldTime) {
+        if (mc.player == null) {
+            return new Vec3d(0.0, 1.0, 0.0);
+        }
+        Vec3d localUp = Orbit.surfacePointToLocalUp(mc.player.posX, mc.player.posZ, ground.getRadius());
+
+        Vec3d spinAxis = ground.getRotationAxis();
+        double spinAngle = ground.getRotationAngle(worldTime);
+        if (spinAxis != null) {
+            localUp = Orbit.rotateAboutAxis(localUp, spinAxis, -spinAngle);
+        }
+
+        return localUp;
     }
 }

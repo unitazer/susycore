@@ -14,7 +14,6 @@ public class BodyRenderData {
     public final double angularSizeDeg;
     public final double bodyRadiusAU;
     public final boolean isStar;
-    public final boolean isGroundBody;
     public final List<StarLight> lights;
     public final Vec3d spinAxis;
     public final float[] viewMatrix;
@@ -22,7 +21,7 @@ public class BodyRenderData {
 
     public BodyRenderData(double worldTime, CelestialObject source, Vec3d direction, double distanceAU,
                           double angularSizeDeg, double bodyRadiusAU,
-                          boolean isStar, boolean isGroundBody, List<StarLight> lights,
+                          boolean isStar, List<StarLight> lights,
                           Vec3d spinAxis, float[] viewMatrix, float[] projectionMatrix) {
         this.worldTime = worldTime;
         this.source = source;
@@ -31,7 +30,6 @@ public class BodyRenderData {
         this.angularSizeDeg = angularSizeDeg;
         this.bodyRadiusAU = bodyRadiusAU;
         this.isStar = isStar;
-        this.isGroundBody = isGroundBody;
         this.lights = lights;
         this.spinAxis = spinAxis;
         this.viewMatrix = viewMatrix;
@@ -40,8 +38,8 @@ public class BodyRenderData {
 
     public BodyRenderData(double worldTime, CelestialObject source, Vec3d direction, double distanceAU,
                           double angularSizeDeg, double bodyRadiusAU,
-                          boolean isStar, boolean isGroundBody) {
-        this(worldTime, source, direction, distanceAU, angularSizeDeg, bodyRadiusAU, isStar, isGroundBody,
+                          boolean isStar) {
+        this(worldTime, source, direction, distanceAU, angularSizeDeg, bodyRadiusAU, isStar,
                 Collections.emptyList(), null, null, null);
     }
 }

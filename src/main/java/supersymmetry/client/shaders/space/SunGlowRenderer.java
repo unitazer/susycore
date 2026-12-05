@@ -10,12 +10,14 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
 import supersymmetry.api.space.BodyRenderData;
-import supersymmetry.api.space.BodyRenderer;
 import supersymmetry.api.space.Star;
+import supersymmetry.api.space.render.PlanetRenderContext;
+import supersymmetry.api.space.render.SpaceLayer;
+import supersymmetry.api.space.render.SpaceRenderContext;
 import supersymmetry.client.shaders.ShaderManager;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
-public class SunGlowRenderer implements BodyRenderer {
+public class SunGlowRenderer implements SpaceLayer {
 
     public float[] sunColor;
     public float diskIntensity = 1.3f;
@@ -25,7 +27,8 @@ public class SunGlowRenderer implements BodyRenderer {
     public float detailFadeEnd = 15.0f;
 
     @Override
-    public void render(BodyRenderData data) {
+    public void render(SpaceRenderContext frame, PlanetRenderContext planet) {
+        BodyRenderData data = planet.bodyData;
         if (!ShaderManager.shadersAllowed()) return;
 
         int progId = ShaderManager.getRawProgram("sun.vert", "sun.frag");

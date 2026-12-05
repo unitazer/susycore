@@ -6,8 +6,11 @@ import net.minecraftforge.fml.relauncher.FMLLaunchHandler;
 import net.minecraftforge.fml.relauncher.Side;
 
 import supersymmetry.api.image.Cubemap;
+import supersymmetry.api.space.render.RingParams;
+import supersymmetry.api.space.render.SpaceBodyRenderer;
 import supersymmetry.client.shaders.space.CubemapPlanetRenderer;
 import supersymmetry.client.shaders.space.SunGlowRenderer;
+import supersymmetry.client.shaders.space.atmosphere.AtmosphereDiscLayer;
 
 public class CelestialObjects {
 
@@ -32,6 +35,7 @@ public class CelestialObjects {
     public static Cubemap SUN_CUBEMAP;
     public static Cubemap EARTH_CUBEMAP;
     public static Cubemap MOON_CUBEMAP;
+    public static Cubemap SATURN_CUBEMAP;
 
     public static CelestialRenderer RENDERER;
 
@@ -61,12 +65,21 @@ public class CelestialObjects {
                 .setLowOrbitAltitude(100000).setRotationPeriod(27.321661);
         MOON.setRadius(0.2724);
 
+        SATURN = new Planetoid("saturn", 95.16, 0., 0., 0., 0., SUN, PlanetType.GAS_GIANT);
+        SATURN.setRadius(9.14);
+
+        SATURN.setRingParams(new RingParams(1.2363, 2.3263,
+                new ResourceLocation("susy", "textures/space/saturn_rings_hutchison.png"),
+                new Vec3d(1.0, 1.0, 1.0), 1.0f));
+
         SUN_CUBEMAP = new Cubemap(
                 new ResourceLocation("susy", "textures/space/sun/cubemap.png"));
         EARTH_CUBEMAP = new Cubemap(
                 new ResourceLocation("susy", "textures/space/earth/cubemap.png"));
         MOON_CUBEMAP = new Cubemap(
                 new ResourceLocation("susy", "textures/space/moon/cubemap.png"));
+        SATURN_CUBEMAP = new Cubemap(
+                new ResourceLocation("susy", "textures/space/saturn/cubemap.png"));
 
         CelestialOrbitRegistry.register(EARTH, new Orbit(
                 1.0, 0.0167086, 0.0, 0.0,
@@ -75,6 +88,10 @@ public class CelestialObjects {
         CelestialOrbitRegistry.register(MOON, new Orbit(
                 0.00257, 0.0549, Math.toRadians(5.145), Math.toRadians(125.08),
                 Math.toRadians(318.06), Math.toRadians(38.34), 0L, 655720L));
+
+        CelestialOrbitRegistry.register(SATURN, new Orbit(
+                9.537, 0.05415, Math.toRadians(2.485), Math.toRadians(113.665),
+                Math.toRadians(339.392), Math.toRadians(317.02), 0L, 258154000L));
 
         MOON.setRotationAxis(CelestialOrbitRegistry.get(MOON).computeOrbitalNormal())
                 .setRotationPeriodTicks(655720L);
@@ -87,14 +104,21 @@ public class CelestialObjects {
                 Math.sin(obliquity) * Math.sin(tiltAzimuth)))
                 .setRotationPeriodTicks(23934L);
 
+        double saturnObliquity = Math.toRadians(26.73);
+        SATURN.setRotationAxis(new Vec3d(
+                Math.sin(saturnObliquity) * Math.cos(tiltAzimuth),
+                Math.cos(saturnObliquity),
+                Math.sin(saturnObliquity) * Math.sin(tiltAzimuth)))
+                .setRotationPeriodTicks(10700L);
+
         if (FMLLaunchHandler.side() == Side.CLIENT) {
             RENDERER = new CelestialRenderer();
             RENDERER.registerRenderer(SUN, new SunGlowRenderer());
-            RENDERER.registerRenderer(EARTH, new CubemapPlanetRenderer(EARTH_CUBEMAP));
+            RENDERER.registerRenderer(EARTH, new SpaceBodyRenderer(
+                    new CubemapPlanetRenderer(EARTH_CUBEMAP),
+                    new AtmosphereDiscLayer()));
             RENDERER.registerRenderer(MOON, new CubemapPlanetRenderer(MOON_CUBEMAP));
-
-            // EARTH.addFeature(new RingFeatureRenderer(1.5, 3.5, 0.1, new Vec3d(0.85, 0.75, 0.6)));
-            // EARTH.addFeature(new RingFeatureRenderer(4.0, 6.0, 0.1, new Vec3d(0.7, 0.6, 0.5)));
+            RENDERER.registerRenderer(SATURN, new CubemapPlanetRenderer(SATURN_CUBEMAP));
         }
     }
 }

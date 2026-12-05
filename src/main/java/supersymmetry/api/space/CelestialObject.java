@@ -12,6 +12,7 @@ import net.minecraft.util.math.Vec3d;
 import org.jspecify.annotations.Nullable;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import supersymmetry.api.space.render.RingParams;
 
 public class CelestialObject {
 
@@ -32,6 +33,7 @@ public class CelestialObject {
 
     private List<CelestialObject> childBodies = new ObjectArrayList<>();
     private List<CelestialFeature> features = new ArrayList<>();
+    private RingParams ringParams;
 
     public CelestialObject(String translationKey, double posT, double posX, double posY, double posZ, double mass,
                            CelestialBodyType celestialBodyType, @Nullable CelestialObject parentBody) {
@@ -107,6 +109,15 @@ public class CelestialObject {
 
     public List<CelestialFeature> getFeatures() {
         return features;
+    }
+
+    public RingParams getRingParams() {
+        return ringParams;
+    }
+
+    public CelestialObject setRingParams(RingParams ringParams) {
+        this.ringParams = ringParams;
+        return this;
     }
 
     public String getTranslationKey() {

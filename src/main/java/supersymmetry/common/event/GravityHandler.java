@@ -10,7 +10,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProvider;
 
+import supersymmetry.api.space.dimension.WorldProviderSpace;
 import supersymmetry.common.world.PlanetoidHandler;
 import supersymmetry.common.world.WorldProviderPlanet;
 
@@ -50,38 +52,39 @@ public class GravityHandler {
 
                 entity.motionY += multiplier;
 
-            } else if (entity.world.provider instanceof WorldProviderPlanet) {
-                double gravMult = PlanetoidHandler.get(entity.world.provider.getDimension()).gravity;
+            } else if (entity.world.provider instanceof WorldProviderPlanet ||
+                    entity.world.provider instanceof WorldProviderSpace) {
+                        double gravMult = getGravityMultiplier(entity.world);
 
-                if (entity instanceof EntityItem)
-                    entity.motionY -= (gravMult * OTHER_OFFSET - OTHER_OFFSET);
-                else if (isOtherEntity(entity))
-                    entity.motionY -= (gravMult * OTHER_OFFSET - OTHER_OFFSET);
-                else if (entity instanceof EntityThrowable)
-                    entity.motionY -= (gravMult * THROWABLE_OFFSET - THROWABLE_OFFSET);
-                else if (entity instanceof EntityArrow)
-                    entity.motionY -= (gravMult * ARROW_OFFSET - ARROW_OFFSET);
-                else if (entity instanceof EntityLivingBase && entity.isInWater() || entity.isInLava()) {
-                    entity.motionY -= (gravMult * FLUID_LIVING_OFFSET - FLUID_LIVING_OFFSET);
-                } else if (entity instanceof EntityLivingBase) {
-                    // Normally gravity works for living entities by accelerating motionY by 0.08,
-                    // and then applying
-                    // "drag"
-                    // in the form of multiplying the resulting value by 0.98.
-                    // This code we have here runs *before* all of that, and I'm not about to make a
-                    // second mixin to
-                    // change that.
-                    // Let's say we've figured out that the *next* motionY should be X after the
-                    // vanilla code runs.
-                    // X = (motionY - 0.08) * 0.98
-                    // motionY = X / 0.98 + 0.08
+                        if (entity instanceof EntityItem)
+                            entity.motionY -= (gravMult * OTHER_OFFSET - OTHER_OFFSET);
+                        else if (isOtherEntity(entity))
+                            entity.motionY -= (gravMult * OTHER_OFFSET - OTHER_OFFSET);
+                        else if (entity instanceof EntityThrowable)
+                            entity.motionY -= (gravMult * THROWABLE_OFFSET - THROWABLE_OFFSET);
+                        else if (entity instanceof EntityArrow)
+                            entity.motionY -= (gravMult * ARROW_OFFSET - ARROW_OFFSET);
+                        else if (entity instanceof EntityLivingBase && entity.isInWater() || entity.isInLava()) {
+                            entity.motionY -= (gravMult * FLUID_LIVING_OFFSET - FLUID_LIVING_OFFSET);
+                        } else if (entity instanceof EntityLivingBase) {
+                            // Normally gravity works for living entities by accelerating motionY by 0.08,
+                            // and then applying
+                            // "drag"
+                            // in the form of multiplying the resulting value by 0.98.
+                            // This code we have here runs *before* all of that, and I'm not about to make a
+                            // second mixin to
+                            // change that.
+                            // Let's say we've figured out that the *next* motionY should be X after the
+                            // vanilla code runs.
+                            // X = (motionY - 0.08) * 0.98
+                            // motionY = X / 0.98 + 0.08
 
-                    double drag = PlanetoidHandler.get(entity.world.provider.getDimension()).dragMultiplier;
-                    double intended = (entity.motionY - (gravMult * 0.08)) * drag;
-                    entity.motionY = intended / 0.98 + 0.08;
-                }
+                            double drag = getDragMultiplier(entity.world.provider);
+                            double intended = (entity.motionY - (gravMult * 0.08)) * drag;
+                            entity.motionY = intended / 0.98 + 0.08;
+                        }
 
-            }
+                    }
         }
     }
 
@@ -94,6 +97,14 @@ public class GravityHandler {
         if (world.provider instanceof WorldProviderPlanet) {
             return PlanetoidHandler.get(world.provider.getDimension()).gravity;
         }
+        if (world.provider instanceof WorldProviderSpace space) {
+            return space.getGravity();
+        }
         return 1;
+    }
+
+    private static double getDragMultiplier(WorldProvider provider) {
+        return provider instanceof WorldProviderPlanet ? PlanetoidHandler.get(provider.getDimension()).dragMultiplier :
+                0.98;
     }
 }

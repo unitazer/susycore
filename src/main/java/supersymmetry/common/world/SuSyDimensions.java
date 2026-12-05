@@ -50,5 +50,12 @@ public class SuSyDimensions {
                 .setRenderer(CelestialObjects.RENDERER)
                 .setGravity(0.0f)
                 .register();
+
+        WorldProviderSpace.create(803, "saturn_orbit")
+                .setOrbit(CelestialObjects.SATURN, new Orbit(
+                        0.0015, 0.0, Math.toRadians(90.0), 0.0, 0.0, 0.0, 0L, 230_000L))
+                .setRenderer(CelestialObjects.RENDERER)
+                .setGravity(0.0f)
+                .register();
     }
 }

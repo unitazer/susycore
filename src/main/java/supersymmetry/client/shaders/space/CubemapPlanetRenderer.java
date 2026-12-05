@@ -4,14 +4,15 @@ import net.minecraft.util.math.Vec3d;
 
 import supersymmetry.api.image.Cubemap;
 import supersymmetry.api.space.BodyRenderData;
-import supersymmetry.api.space.BodyRenderer;
 import supersymmetry.api.space.StarLight;
+import supersymmetry.api.space.render.PlanetRenderContext;
+import supersymmetry.api.space.render.SpaceLayer;
+import supersymmetry.api.space.render.SpaceRenderContext;
 import supersymmetry.api.util.Quaternion;
 import supersymmetry.client.shaders.ShaderManager;
 import supersymmetry.client.shaders.space.planet.PlanetSurfaceRenderer;
 
-// godless class
-public class CubemapPlanetRenderer implements BodyRenderer {
+public class CubemapPlanetRenderer implements SpaceLayer {
 
     private final Cubemap cubemap;
     private final PlanetSurfaceRenderer planetSurface = new PlanetSurfaceRenderer();
@@ -22,7 +23,8 @@ public class CubemapPlanetRenderer implements BodyRenderer {
     }
 
     @Override
-    public void render(BodyRenderData data) {
+    public void render(SpaceRenderContext frame, PlanetRenderContext planet) {
+        BodyRenderData data = planet.bodyData;
         if (!ShaderManager.shadersAllowed()) return;
 
         ensureLoaded();
@@ -38,18 +40,15 @@ public class CubemapPlanetRenderer implements BodyRenderer {
         if (viewMat == null || projMat == null) return;
 
         Vec3d dir = data.direction;
-        float dx = (float) dir.x;
-        float dy = (float) dir.y;
-        float dz = (float) dir.z;
-
-        float angRad = (float) Math.toRadians(data.angularSizeDeg / 2.0);
-        float scale = 100f * (float) Math.tan(angRad);
-
-        float[] planetPos = new float[] { dx * 100f, dy * 100f, dz * 100f };
+        float scale = (float) (100f * Math.tan(Math.toRadians(data.angularSizeDeg / 2.0)));
+        float[] planetPos = new float[] {
+                (float) (dir.x * 100f),
+                (float) (dir.y * 100f),
+                (float) (dir.z * 100f)
+        };
 
         float spinAngle = (float) data.source.getRotationAngle(data.worldTime);
-        Vec3d spinAxis = data.spinAxis;
-        float[] rot = buildCubemapRotation(dx, dy, dz, spinAxis, spinAngle);
+        float[] rot = buildCubemapRotation(dir, data.spinAxis, spinAngle);
 
         float[] sunDir;
         float[] sunColor;
@@ -84,7 +83,11 @@ public class CubemapPlanetRenderer implements BodyRenderer {
         } catch (Exception e) {}
     }
 
-    private static float[] buildCubemapRotation(float dx, float dy, float dz, Vec3d spinAxis, float spinAngle) {
+    public static float[] buildCubemapRotation(Vec3d direction, Vec3d spinAxis, float spinAngle) {
+        float dx = (float) direction.x;
+        float dy = (float) direction.y;
+        float dz = (float) direction.z;
+
         float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (len < 1e-6f) return new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
         dx /= len;
