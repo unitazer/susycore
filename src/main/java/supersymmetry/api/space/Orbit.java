@@ -193,23 +193,26 @@ public class Orbit {
     public static boolean isEclipse(CelestialObject ground, double worldTime) {
         CelestialObject sun = ground.findPrimaryStar();
         if (sun == null) return false;
+        return isOccludedFrom(ground, sun, computeAbsolutePosition(ground, worldTime), worldTime);
+    }
 
-        Vec3d sunPos = computeAbsolutePosition(sun, worldTime);
-        Vec3d groundPos = computeAbsolutePosition(ground, worldTime);
-        Vec3d toSun = sunPos.subtract(groundPos);
+    private static boolean isOccludedFrom(CelestialObject ground, CelestialObject star, Vec3d observerPos,
+                                          double worldTime) {
+        Vec3d sunPos = computeAbsolutePosition(star, worldTime);
+        Vec3d toSun = sunPos.subtract(observerPos);
         double distToSun = toSun.length();
         if (distToSun < 1e-15) return false;
         Vec3d toSunDir = toSun.scale(1.0 / distToSun);
-        double angularRadiusSun = sun.getRadiusAU() / distToSun;
+        double angularRadiusSun = star.getRadiusAU() / distToSun;
 
         for (CelestialObject child : ground.getChildBodies()) {
-            if (isOccluding(child, groundPos, toSunDir, distToSun, angularRadiusSun, worldTime))
+            if (isOccluding(child, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
                 return true;
         }
 
         CelestialObject parent = ground.getParentBody();
         if (parent != null && !(parent instanceof Star)) {
-            if (isOccluding(parent, groundPos, toSunDir, distToSun, angularRadiusSun, worldTime))
+            if (isOccluding(parent, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
                 return true;
         }
 
@@ -242,6 +245,10 @@ public class Orbit {
 
     public static List<Star> findStars(CelestialObject body) {
         Star primary = body.findPrimaryStar();
+        return findStars(primary);
+    }
+
+    public static List<Star> findStars(Star primary) {
         List<Star> stars = new ArrayList<>();
         if (primary == null) return stars;
         stars.add(primary);
@@ -279,25 +286,7 @@ public class Orbit {
     }
 
     public static boolean isEclipsed(CelestialObject ground, Star star, Vec3d observerPos, double worldTime) {
-        Vec3d sunPos = computeAbsolutePosition(star, worldTime);
-        Vec3d toSun = sunPos.subtract(observerPos);
-        double distToSun = toSun.length();
-        if (distToSun < 1e-15) return false;
-        Vec3d toSunDir = toSun.scale(1.0 / distToSun);
-        double angularRadiusSun = star.getRadiusAU() / distToSun;
-
-        for (CelestialObject child : ground.getChildBodies()) {
-            if (isOccluding(child, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
-                return true;
-        }
-
-        CelestialObject parent = ground.getParentBody();
-        if (parent != null && !(parent instanceof Star)) {
-            if (isOccluding(parent, observerPos, toSunDir, distToSun, angularRadiusSun, worldTime))
-                return true;
-        }
-
-        return false;
+        return isOccludedFrom(ground, star, observerPos, worldTime);
     }
 
     private static double smoothstep(double edge0, double edge1, double x) {

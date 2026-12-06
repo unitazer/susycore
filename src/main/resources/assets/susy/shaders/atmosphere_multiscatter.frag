@@ -25,7 +25,6 @@ const int SAMPLE_COUNT = 20;
 const int SQRT_SAMPLE_COUNT = 8;
 
 float clampCosine(float mu) { return clamp(mu, -1.0, 1.0); }
-float clampRadius(float r) { return clamp(r, u_bottomRadius, u_topRadius); }
 float safeSqrt(float a) { return sqrt(max(a, 0.0)); }
 
 float distanceToTopAtmosphereBoundary(float r, float mu) {
@@ -92,6 +91,7 @@ vec3 getTransmittanceToTopAtmosphereBoundary(float r, float mu) {
 }
 
 vec3 getTransmittanceToSun(float r, float muS) {
+    if (rayIntersectsGround(r, muS)) return vec3(0.0);
     return getTransmittanceToTopAtmosphereBoundary(r, muS);
 }
 

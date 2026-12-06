@@ -24,10 +24,6 @@ float clampCosine(float mu) {
     return clamp(mu, -1.0, 1.0);
 }
 
-float clampRadius(float r) {
-    return clamp(r, u_bottomRadius, u_topRadius);
-}
-
 float safeSqrt(float a) {
     return sqrt(max(a, 0.0));
 }
@@ -37,34 +33,12 @@ float distanceToTopAtmosphereBoundary(float r, float mu) {
     return max(-r * mu + safeSqrt(discriminant), 0.0);
 }
 
-float distanceToBottomAtmosphereBoundary(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadius * u_bottomRadius;
-    return max(-r * mu - safeSqrt(discriminant), 0.0);
-}
-
-bool rayIntersectsGround(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadius * u_bottomRadius;
-    return mu < 0.0 && discriminant >= 0.0;
-}
-
 float getTextureCoordFromUnitRange(float x, int textureSize) {
     return 0.5 / float(textureSize) + x * (1.0 - 1.0 / float(textureSize));
 }
 
 float getUnitRangeFromTextureCoord(float u, int textureSize) {
     return (u - 0.5 / float(textureSize)) / (1.0 - 1.0 / float(textureSize));
-}
-
-vec2 getTransmittanceTextureUvFromRMu(float r, float mu) {
-    float H = sqrt(u_topRadius * u_topRadius - u_bottomRadius * u_bottomRadius);
-    float rho = safeSqrt(r * r - u_bottomRadius * u_bottomRadius);
-    float d = distanceToTopAtmosphereBoundary(r, mu);
-    float dMin = u_topRadius - r;
-    float dMax = rho + H;
-    float xMu = (d - dMin) / max(dMax - dMin, 0.000001);
-    float xR = rho / H;
-    return vec2(getTextureCoordFromUnitRange(xMu, TRANSMITTANCE_TEXTURE_WIDTH),
-                getTextureCoordFromUnitRange(xR, TRANSMITTANCE_TEXTURE_HEIGHT));
 }
 
 void getRMuFromTransmittanceTextureUv(vec2 uv, out float r, out float mu) {

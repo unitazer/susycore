@@ -56,11 +56,6 @@ float distanceToTopAtmosphereBoundary(float r, float mu) {
     return max(-r * mu + safeSqrt(discriminant), 0.0);
 }
 
-float distanceToBottomAtmosphereBoundary(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadiusKm * u_bottomRadiusKm;
-    return max(-r * mu - safeSqrt(discriminant), 0.0);
-}
-
 bool rayIntersectsGround(float r, float mu) {
     float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadiusKm * u_bottomRadiusKm;
     return mu < 0.0 && discriminant >= 0.0;
@@ -224,7 +219,6 @@ void main() {
             float muS = dot(up, lightDir);
             float nu = dot(rd, lightDir);
             vec3 sunTransmittance = getTransmittanceToSun(r_i, muS);
-            vec3 shadow = rayIntersectsGround(r_i, muS) ? vec3(0.0) : vec3(1.0);
             vec3 lightColor = u_lightColor[j] * max(u_lightIntensity[j], 0.0) * u_sunIlluminance;
 
             float rayleighPhaseValue = rayleighPhase(nu);
@@ -234,7 +228,7 @@ void main() {
             vec3 psiMS = getMultiScatter(altitudeKm, muS);
             vec3 multiScatter = psiMS * (rayleighScattering + vec3(mieScattering));
 
-            vec3 S = lightColor * (phaseTimesScattering * sunTransmittance * shadow + multiScatter);
+            vec3 S = lightColor * (phaseTimesScattering * sunTransmittance + multiScatter);
             vec3 Sint = (S - S * sampleTransmittance) / max(extinction, vec3(0.000001));
             L += throughput * Sint;
         }
@@ -255,9 +249,8 @@ void main() {
             float muS = dot(nHit, lightDir);
             float NdL = clamp(dot(nHit, lightDir), 0.0, 1.0);
             vec3 sunTransmittance = getTransmittanceToSun(rHit, muS);
-            vec3 shadow = rayIntersectsGround(rHit, muS) ? vec3(0.0) : vec3(1.0);
             vec3 lightColor = u_lightColor[j] * max(u_lightIntensity[j], 0.0) * u_sunIlluminance;
-            L += transmittanceToGround * u_groundAlbedo / PI * sunTransmittance * shadow * NdL * lightColor;
+            L += transmittanceToGround * u_groundAlbedo / PI * sunTransmittance * NdL * lightColor;
         }
     }
 

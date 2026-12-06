@@ -82,8 +82,6 @@ void main() {
 
     float light = smoothstep(-0.18, 0.12, cosTheta);
 
-    vec3 illumination = mix(vec3(0.04), u_sunColor, light);
-
-    vec3 color = surfaceColor.rgb * illumination;
-    FragColor = vec4(color, surfaceColor.a * mix(0.06, 1.0, light));
+    vec3 color = surfaceColor.rgb * u_sunColor;
+    FragColor = vec4(color, surfaceColor.a * light);
 }

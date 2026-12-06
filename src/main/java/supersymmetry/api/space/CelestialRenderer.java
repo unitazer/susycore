@@ -358,18 +358,7 @@ public class CelestialRenderer extends IRenderHandler {
     }
 
     private List<Star> findAllStars(Star primary) {
-        List<Star> stars = new ArrayList<>();
-        stars.add(primary);
-        collectChildStars(primary.getParentBody(), stars);
-        return stars;
-    }
-
-    private void collectChildStars(CelestialObject system, List<Star> stars) {
-        if (system == null) return;
-        for (CelestialObject child : system.getChildBodies()) {
-            if (child instanceof Star && !stars.contains(child)) stars.add((Star) child);
-            collectChildStars(child, stars);
-        }
+        return Orbit.findStars(primary);
     }
 
     private boolean isOccludedBySphere(Vec3d viewerPos, Vec3d targetRel,
