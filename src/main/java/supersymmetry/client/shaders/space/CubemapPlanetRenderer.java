@@ -80,7 +80,7 @@ public class CubemapPlanetRenderer implements SpaceLayer {
         loadAttempted = true;
         try {
             cubemap.loadAll();
-        } catch (Exception e) {}
+        } catch (Exception ignored) {}
     }
 
     public static float[] buildCubemapRotation(Vec3d direction, Vec3d spinAxis, float spinAngle) {

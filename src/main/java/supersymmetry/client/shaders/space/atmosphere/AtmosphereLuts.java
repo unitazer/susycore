@@ -4,14 +4,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.shader.Framebuffer;
+
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.shader.Framebuffer;
 
 import supersymmetry.api.space.render.AtmosphereParams;
 import supersymmetry.client.shaders.ShaderManager;
@@ -69,12 +69,14 @@ public final class AtmosphereLuts {
     }
 
     private static boolean renderTransmittance(int texture, AtmosphereParams params) {
-        return renderToTexture(texture, TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT, "lut.vert", "atmosphere_transmittance.frag",
+        return renderToTexture(texture, TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT, "lut.vert",
+                "atmosphere_transmittance.frag",
                 program -> setMediumUniforms(program, params));
     }
 
     private static boolean renderMultiScatter(int texture, int transmittanceTexture, AtmosphereParams params) {
-        return renderToTexture(texture, MULTI_SCATTER_SIZE, MULTI_SCATTER_SIZE, "lut.vert", "atmosphere_multiscatter.frag",
+        return renderToTexture(texture, MULTI_SCATTER_SIZE, MULTI_SCATTER_SIZE, "lut.vert",
+                "atmosphere_multiscatter.frag",
                 program -> {
                     setMediumUniforms(program, params);
                     GL13.glActiveTexture(GL13.GL_TEXTURE1);
@@ -85,7 +87,7 @@ public final class AtmosphereLuts {
     }
 
     private static boolean renderToTexture(int texture, int width, int height, String vert, String frag,
-                                        ProgramConfigurer configurer) {
+                                           ProgramConfigurer configurer) {
         int program = ShaderManager.getRawProgram(vert, frag);
         if (program <= 0) return false;
 
@@ -132,7 +134,8 @@ public final class AtmosphereLuts {
     private static void setMediumUniforms(int program, AtmosphereParams params) {
         ShaderUtils.set1f(program, "u_bottomRadius", params.bottomRadiusKm);
         ShaderUtils.set1f(program, "u_topRadius", params.topRadiusKm);
-        ShaderUtils.set3f(program, "u_rayleighScattering", new float[] { params.rayleighR, params.rayleighG, params.rayleighB });
+        ShaderUtils.set3f(program, "u_rayleighScattering",
+                new float[] { params.rayleighR, params.rayleighG, params.rayleighB });
         ShaderUtils.set1f(program, "u_rayleighDensityExpScale", params.rayleighScaleHeightKm);
         ShaderUtils.set1f(program, "u_mieScattering", params.mieScattering);
         ShaderUtils.set1f(program, "u_mieExtinction", params.mieExtinction);
@@ -142,9 +145,9 @@ public final class AtmosphereLuts {
         ShaderUtils.set1f(program, "u_ozoneLowerKm", params.ozoneLowerKm);
         ShaderUtils.set1f(program, "u_ozonePeakKm", params.ozonePeakKm);
         ShaderUtils.set1f(program, "u_ozoneUpperKm", params.ozoneUpperKm);
-        ShaderUtils.set3f(program, "u_groundAlbedo", new float[] { params.groundAlbedo, params.groundAlbedo, params.groundAlbedo });
+        ShaderUtils.set3f(program, "u_groundAlbedo",
+                new float[] { params.groundAlbedo, params.groundAlbedo, params.groundAlbedo });
     }
-
 
     private static Key key(AtmosphereParams p) {
         return new Key(new float[] {
@@ -159,10 +162,12 @@ public final class AtmosphereLuts {
 
     @FunctionalInterface
     private interface ProgramConfigurer {
+
         void configure(int program);
     }
 
     public static final class Entry {
+
         public int transmittance;
         public int multiScatter;
         public boolean valid;

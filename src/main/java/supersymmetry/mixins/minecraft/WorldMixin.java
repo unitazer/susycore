@@ -28,7 +28,8 @@ public abstract class WorldMixin {
     @Inject(method = "getCelestialAngle", at = @At("HEAD"), cancellable = true)
     private void susy$celestialAngleFollowsSun(float partialTicks, CallbackInfoReturnable<Float> cir) {
         var self = (World) (Object) this;
-        var custom = provider instanceof WorldProviderPlanet || provider instanceof WorldProviderSpace || provider.getDimension() == 0;
+        var custom = provider instanceof WorldProviderPlanet || provider instanceof WorldProviderSpace ||
+                provider.getDimension() == 0;
         if (!self.isRemote || !custom) {
             return;
         }

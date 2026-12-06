@@ -70,7 +70,7 @@ public class CelestialObjects {
                 .setLowOrbitAltitude(200000).setRotationPeriod(1.02749125).setRadius(0.532);
 
         SATURN = new Planetoid("saturn", 95.16, 0., 0., 0., 0., SUN, PlanetType.GAS_GIANT)
-                .setRadius(9.14);
+                .setRotationPeriod(10.7D / 24.0D).setRadius(9.14);
 
         SATURN.setRingParams(new RingParams(1.2363, 2.3263,
                 new ResourceLocation("susy", "textures/space/saturn_rings_hutchison.png"),
@@ -129,7 +129,8 @@ public class CelestialObjects {
         }
     }
 
-    private static void setRotation(Planetoid body, double obliquityDeg, double northPoleEclipticLonDeg, long periodTicks) {
+    private static void setRotation(Planetoid body, double obliquityDeg, double northPoleEclipticLonDeg,
+                                    long periodTicks) {
         double obliquity = Math.toRadians(obliquityDeg);
         double azimuth = Math.toRadians(northPoleEclipticLonDeg);
         body.setRotationAxis(new Vec3d(

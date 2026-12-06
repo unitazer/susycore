@@ -96,9 +96,7 @@ public final class AtmosphereRenderUtil {
                                          AtmosphereParams params) {
         float angularRadiusRad = (float) Math.toRadians(planet.bodyData.angularSizeDeg / 2.0);
         float sinAngular = (float) Math.sin(angularRadiusRad);
-        float centerDistKm = sinAngular > 0.0001f
-                ? params.bottomRadiusKm / sinAngular
-                : params.bottomRadiusKm;
+        float centerDistKm = sinAngular > 0.0001f ? params.bottomRadiusKm / sinAngular : params.bottomRadiusKm;
         float centerLen = (float) planet.hostCenterRender.length();
         float scale = centerLen > 0.0001f ? centerDistKm / centerLen : 0.0f;
         float[] planetPosKm = new float[] {
@@ -109,7 +107,8 @@ public final class AtmosphereRenderUtil {
         ShaderUtils.set3f(program, "u_planetPosKm", planetPosKm);
         ShaderUtils.set1f(program, "u_bottomRadiusKm", params.bottomRadiusKm);
         ShaderUtils.set1f(program, "u_topRadiusKm", params.topRadiusKm);
-        ShaderUtils.set3f(program, "u_rayleighScattering", new float[] { params.rayleighR, params.rayleighG, params.rayleighB });
+        ShaderUtils.set3f(program, "u_rayleighScattering",
+                new float[] { params.rayleighR, params.rayleighG, params.rayleighB });
         ShaderUtils.set1f(program, "u_rayleighDensityExpScale", params.rayleighScaleHeightKm);
         ShaderUtils.set1f(program, "u_mieScattering", params.mieScattering);
         ShaderUtils.set1f(program, "u_mieExtinction", params.mieExtinction);
@@ -119,7 +118,8 @@ public final class AtmosphereRenderUtil {
         ShaderUtils.set1f(program, "u_ozoneLowerKm", params.ozoneLowerKm);
         ShaderUtils.set1f(program, "u_ozonePeakKm", params.ozonePeakKm);
         ShaderUtils.set1f(program, "u_ozoneUpperKm", params.ozoneUpperKm);
-        ShaderUtils.set3f(program, "u_groundAlbedo", new float[] { params.groundAlbedo, params.groundAlbedo, params.groundAlbedo });
+        ShaderUtils.set3f(program, "u_groundAlbedo",
+                new float[] { params.groundAlbedo, params.groundAlbedo, params.groundAlbedo });
         ShaderUtils.set1f(program, "u_sunIlluminance", params.sunIlluminance);
         ShaderUtils.set1i(program, "u_fromSurface", planet.fromSurface ? 1 : 0);
         setQualityUniforms(program, planet);
@@ -163,8 +163,12 @@ public final class AtmosphereRenderUtil {
             }
         }
         if (count == 0) {
-            dirs[0] = 0.0f; dirs[1] = 1.0f; dirs[2] = 0.0f;
-            colors[0] = 1.0f; colors[1] = 1.0f; colors[2] = 1.0f;
+            dirs[0] = 0.0f;
+            dirs[1] = 1.0f;
+            dirs[2] = 0.0f;
+            colors[0] = 1.0f;
+            colors[1] = 1.0f;
+            colors[2] = 1.0f;
             intensities[0] = 1.0f;
             count = 1;
         }

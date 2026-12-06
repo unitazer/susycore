@@ -19,6 +19,7 @@ import supersymmetry.api.space.Planetoid;
 public abstract class WorldProviderMixin {
 
     private static final IRenderHandler EMPTY_RENDERER = new IRenderHandler() {
+
         @Override
         public void render(float partialTicks, WorldClient world, Minecraft mc) {}
     };

@@ -33,11 +33,8 @@ public final class DimensionBreathabilityHandler {
     public static void loadConfig() {
         dimensionBreathabilityMap.clear();
 
-        // Nether
-        addHazard(-1, new BreathabilityInfo(SuSyDamageSources.getToxicAtmoDamage(), 2).ignoreMobs());
-        // Beneath
-        addHazard(10, new BreathabilityInfo(SuSyDamageSources.getSuffocationDamage(), 0.5).ignoreMobs());
-        // SPACE
+        addHazard(NETHER_ID, new BreathabilityInfo(SuSyDamageSources.getToxicAtmoDamage(), 2).ignoreMobs());
+        addHazard(BENEATH_ID, new BreathabilityInfo(SuSyDamageSources.getSuffocationDamage(), 0.5).ignoreMobs());
         addHazard(CelestialObjects.MOON.getDimension(), SPACE);
     }
 
@@ -57,34 +54,34 @@ public final class DimensionBreathabilityHandler {
     }
 
     public static void tickEntity(Entity entity) {
-        if (isInHazardousEnvironment(entity)) {
-            for (BreathabilityInfo info : dimensionBreathabilityMap.get(entity.dimension)) {
-                if (info.ignoresMobs && entity instanceof EntityMob) {
+        List<BreathabilityInfo> infos = dimensionBreathabilityMap.get(entity.dimension);
+        if (infos == null) return;
+        for (BreathabilityInfo info : infos) {
+            if (info.ignoresMobs && entity instanceof EntityMob) {
+                continue;
+            }
+            if (info.damageType == SuSyDamageSources.DEPRESSURIZATION) {
+                if (AtmosphereWorldData.get(entity.getEntityWorld()).getGraph()
+                        .getOxygenation(entity.getPosition()) >= 0.1 ||
+                        entity.getRidingEntity() instanceof EntityAbstractRocket) {
                     continue;
                 }
-                if (info.damageType == SuSyDamageSources.DEPRESSURIZATION) {
-                    if (AtmosphereWorldData.get(entity.getEntityWorld()).getGraph()
-                            .getOxygenation(entity.getPosition()) >= 0.1 ||
-                            entity.getRidingEntity() instanceof EntityAbstractRocket) {
-                        continue;
-                    }
-                } else if (info.damageType == SuSyDamageSources.DARKNESS) {
-                    if (entity.getBrightness() > 0.05F) {
-                        continue;
-                    }
+            } else if (info.damageType == SuSyDamageSources.DARKNESS) {
+                if (entity.getBrightness() > 0.05F) {
+                    continue;
                 }
-                if (entity instanceof EntityPlayer player) {
-                    if (player.getItemStackFromSlot(HEAD).getItem() instanceof SuSyArmorItem item) {
-                        if (item.isValid(player.getItemStackFromSlot(HEAD), player)) {
-                            double damageAbsorbed = item.getDamageAbsorbed(player.getItemStackFromSlot(HEAD), player);
-                            if (damageAbsorbed != ABSORB_ALL)
-                                info.damagePlayer(player, damageAbsorbed);
-                            return;
-                        }
-                    }
-                }
-                info.damagePlayer(entity);
             }
+            if (entity instanceof EntityPlayer player) {
+                if (player.getItemStackFromSlot(HEAD).getItem() instanceof SuSyArmorItem item) {
+                    if (item.isValid(player.getItemStackFromSlot(HEAD), player)) {
+                        double damageAbsorbed = item.getDamageAbsorbed(player.getItemStackFromSlot(HEAD), player);
+                        if (damageAbsorbed != ABSORB_ALL)
+                            info.damagePlayer(player, damageAbsorbed);
+                        return;
+                    }
+                }
+            }
+            info.damagePlayer(entity);
         }
     }
 

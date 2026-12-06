@@ -174,7 +174,8 @@ public class CelestialRenderer extends IRenderHandler {
             double pixelRadius = Math.tan(cullAngularRadiusRad) * Math.abs(projMat[5]) * mc.displayHeight * 0.5;
             if (pixelRadius < 0.6) continue;
             if (isBehindCamera(mcDir, viewMat, cullAngularRadiusRad)) continue;
-            if (!(body instanceof Star) && isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates)) continue;
+            if (!(body instanceof Star) && isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates))
+                continue;
 
             Vec3d bodySpinAxis = body.getRotationAxis();
             if (bodySpinAxis != null) {

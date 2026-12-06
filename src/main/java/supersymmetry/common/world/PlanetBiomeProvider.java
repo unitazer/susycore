@@ -115,7 +115,7 @@ public class PlanetBiomeProvider extends BiomeProvider {
                 if (aint[i] >= 0 && aint[i] <= Biome.REGISTRY.getKeys().size())
                     biomes[i] = Biome.getBiome(aint[i]);
                 else
-                    biomes[i] = Biomes.TAIGA;
+                    biomes[i] = Biomes.DEFAULT;
 
             return biomes;
         }
