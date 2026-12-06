@@ -2,11 +2,15 @@ package supersymmetry.client.renderer.handler;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.world.World;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+
+import supersymmetry.api.space.Planetoid;
+import supersymmetry.api.space.dimension.WorldProviderSpace;
 
 @SideOnly(Side.CLIENT)
 public class DustFogRenderer {
@@ -86,13 +90,27 @@ public class DustFogRenderer {
         }
     }
 
+    private static boolean hasAtmosphere(World world) {
+        if (world == null || world.provider == null) return true;
+        int dim = world.provider.getDimension();
+        Planetoid planet = Planetoid.PLANETOIDS.inverse().get(dim);
+        if (planet != null) return planet.getSurfacePressure() > 0.0D;
+        if (world.provider instanceof WorldProviderSpace) return false;
+        return true;
+    }
+
     @SubscribeEvent
     public static void onFogDensity(EntityViewRenderEvent.FogDensity event) {
-        if (state == FogState.IDLE) return;
-
-        GlStateManager.setFog(GlStateManager.FogMode.EXP2);
-        event.setDensity(fogStrength * 0.25f);
-        event.setCanceled(true);
+        if (state != FogState.IDLE) {
+            GlStateManager.setFog(GlStateManager.FogMode.EXP2);
+            event.setDensity(fogStrength * 0.25f);
+            event.setCanceled(true);
+            return;
+        }
+        if (!hasAtmosphere(event.getEntity().world)) {
+            event.setDensity(0.0F);
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

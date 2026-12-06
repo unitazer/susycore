@@ -43,14 +43,15 @@ public class Orbit {
         this(semiMajorAxisAU, eccentricity, inclinationRad, longitudeOfAscendingNodeRad, argumentOfPeriapsisRad,
                 meanAnomalyAtEpochRad, epochTicks, derivePeriodTicks(semiMajorAxisAU, centralBody));
     }
-    //20 minutes per 24 hours so like 1 mc day is 1 real day
+
+    // 20 minutes per 24 hours so like 1 mc day is 1 real day
     public static final double SUSY_TIME_SCALE = 20.0D / (24.0D * 60.0D);
 
     public static final double EARTH_YEAR_DAYS = 365.256363004D;
     public static final double MOON_PERIOD_DAYS = 27.321661D;
     public static final double MOON_SEMI_MAJOR_AXIS_AU = 0.00257D;
     private static final double MIN_CENTRAL_MASS = 1.0e-6D;
-    //this is for the plane -> sphere coordinate mapping
+    // this is for the plane -> sphere coordinate mapping
     public static final double BLOCKS_PER_EARTH_RADIUS = 1000000.0D;
     public static final long TICKS_PER_SECOND = 20L;
     public static final long TICKS_PER_DAY = 24L * 60L * 60L * TICKS_PER_SECOND;

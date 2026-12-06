@@ -88,5 +88,5 @@ void main() {
 
     vec3 radiance = surfaceColor.rgb * u_sunColor * light;
     vec3 color = tonemap(max(radiance, 0.0) * 10.0);
-    FragColor = vec4(color, surfaceColor.a * light);
+    FragColor = vec4(color, surfaceColor.a);
 }
