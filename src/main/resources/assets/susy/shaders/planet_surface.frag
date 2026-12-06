@@ -64,6 +64,10 @@ vec4 sampleCubemap(vec3 dir) {
     else return texture(u_face5, uv);
 }
 
+vec3 tonemap(vec3 x) {
+    return x / (1.0 + x);
+}
+
 void main() {
     vec3 rd = normalize(v_rayDir);
 
@@ -82,6 +86,7 @@ void main() {
 
     float light = smoothstep(-0.18, 0.12, cosTheta);
 
-    vec3 color = surfaceColor.rgb * u_sunColor;
+    vec3 radiance = surfaceColor.rgb * u_sunColor * light;
+    vec3 color = tonemap(max(radiance, 0.0) * 10.0);
     FragColor = vec4(color, surfaceColor.a * light);
 }

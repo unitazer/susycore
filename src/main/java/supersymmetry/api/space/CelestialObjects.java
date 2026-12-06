@@ -109,7 +109,7 @@ public class CelestialObjects {
 
         MOON.setRotationAxis(CelestialOrbitRegistry.get(MOON).computeOrbitalNormal())
                 .setRotationPeriodTicks(moonPeriodTicks);
-        setRotation(EARTH, 23.44, 273.85, 24000L);
+        setRotation(EARTH, 23.44, 273.85, Orbit.ticksFromDays(1.0));
         long marsDayTicks = Orbit.ticksFromHours(24.6229D);
         setRotation(MARS, 25.19, 352.89, marsDayTicks);
         long saturnDayTicks = Orbit.ticksFromHours(10.7D);

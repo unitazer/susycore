@@ -59,14 +59,15 @@ public class CubemapPlanetRenderer implements SpaceLayer {
                     (float) light.direction.y,
                     (float) light.direction.z
             };
+            float intensity = (float) light.intensity;
             sunColor = new float[] {
-                    (float) light.color.x,
-                    (float) light.color.y,
-                    (float) light.color.z
+                    (float) light.color.x * intensity,
+                    (float) light.color.y * intensity,
+                    (float) light.color.z * intensity
             };
         } else {
             sunDir = new float[] { 0f, 1f, 0f };
-            sunColor = new float[] { 1f, 1f, 1f };
+            sunColor = new float[] { 0f, 0f, 0f };
         }
 
         int[] faces = new int[6];
