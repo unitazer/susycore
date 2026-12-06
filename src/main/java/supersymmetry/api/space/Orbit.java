@@ -366,11 +366,15 @@ public class Orbit {
         return total;
     }
 
+    public static float perceivedBrightness(double normalizedIrradiance) {
+        double compressed = normalizedIrradiance / (normalizedIrradiance + 0.35D);
+        double reference = 1.0D / (1.0D + 0.35D);
+        return (float) MathHelper.clamp(compressed / reference, 0.0D, 1.0D);
+    }
+
     public static float solarBrightnessPerceived(CelestialObject ground, double posX, double posY, double posZ,
                                                  double worldTime) {
         double irradiance = solarIrradianceDirect(ground, posX, posY, posZ, worldTime);
-        double normalized = irradiance / 1361.0;
-        double compressed = normalized / (normalized + 0.35);
-        return (float) MathHelper.clamp(compressed, 0.0, 1.0);
+        return perceivedBrightness(irradiance / 1361.0D);
     }
 }

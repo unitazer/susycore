@@ -125,7 +125,7 @@ public class CelestialRenderer extends IRenderHandler {
                 if (sunDist < 1e-15) continue;
                 if (spinAxis != null) sunRel = Orbit.rotateAboutAxis(sunRel, spinAxis, spinAngle);
                 Vec3d sunDirView = Orbit.normalizeSafe(Orbit.rotateToLocalFrame(sunRel, localUp));
-                float intensity = (float) Math.min(1.0, star.getMass() / (sunDist * sunDist));
+                float intensity = Orbit.perceivedBrightness(star.getMass() / (sunDist * sunDist));
                 groundLights.add(new StarLight(sunDirView, star.getColor(), intensity));
             }
 
@@ -317,7 +317,7 @@ public class CelestialRenderer extends IRenderHandler {
 
             if (spinAxis != null) starRel = Orbit.rotateAboutAxis(starRel, spinAxis, spinAngle);
             Vec3d lightDir = Orbit.normalizeSafe(Orbit.rotateToLocalFrame(starRel, localUp));
-            float intensity = (float) Math.min(1.0, star.getMass() / (dist * dist));
+            float intensity = Orbit.perceivedBrightness(star.getMass() / (dist * dist));
 
             lights.add(new StarLight(lightDir, star.getColor(), intensity));
         }

@@ -16,9 +16,14 @@ uniform int u_mode;
 uniform sampler2D u_profileTex;
 uniform float u_time;
 uniform vec3 u_sunDir;
+uniform float u_sunIntensity;
 uniform int u_hasSun;
 
 float saturate(float v) { return clamp(v, 0.0, 1.0); }
+
+vec3 tonemap(vec3 x) {
+    return x / (1.0 + x);
+}
 
 vec2 raySphere(vec3 ro, vec3 rd, vec3 center, float radius) {
     vec3 oc = ro - center;
@@ -99,7 +104,7 @@ void main() {
     if (u_hasSun == 1) {
         vec3 l = normalize(u_sunDir);
         float ndl = abs(dot(n, l));
-        light *= 0.25 + 0.75 * ndl;
+        light *= (0.25 + 0.75 * ndl) * max(u_sunIntensity, 0.0);
         vec3 shadowOrigin = hit + l * (u_planetRadius * 0.002);
         vec2 sh = raySphere(shadowOrigin, l, u_planetPos, u_planetRadius);
         if (sh.x > 0.0) {
@@ -113,5 +118,5 @@ void main() {
                  (1.0 - smoothstep(u_ringOuter - aaR, u_ringOuter + aaR, r));
     alpha *= edge;
 
-    fragColor = vec4(color * light, saturate(alpha));
+    fragColor = vec4(tonemap(max(color * light, 0.0) * 10.0), saturate(alpha));
 }

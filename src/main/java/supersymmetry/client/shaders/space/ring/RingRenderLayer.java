@@ -83,15 +83,19 @@ public final class RingRenderLayer {
         ShaderUtils.set1f(program, "u_time", 0.0f);
 
         Vec3d sunDir = null;
+        float sunIntensity = 0.0f;
         if (planet.bodyData.lights != null && !planet.bodyData.lights.isEmpty()) {
             sunDir = planet.bodyData.lights.get(0).direction;
+            sunIntensity = (float) planet.bodyData.lights.get(0).intensity;
         }
         if (sunDir != null) {
             ShaderUtils.set3f(program, "u_sunDir",
                     new float[] { (float) sunDir.x, (float) sunDir.y, (float) sunDir.z });
+            ShaderUtils.set1f(program, "u_sunIntensity", sunIntensity);
             ShaderUtils.set1i(program, "u_hasSun", 1);
         } else {
             ShaderUtils.set3f(program, "u_sunDir", new float[] { 0.0f, 1.0f, 0.0f });
+            ShaderUtils.set1f(program, "u_sunIntensity", 0.0f);
             ShaderUtils.set1i(program, "u_hasSun", 0);
         }
 
