@@ -53,6 +53,12 @@ public class Planetoid extends CelestialObject {
         this.planetType = planetType;
     }
 
+    @Override
+    public Planetoid setRadius(double radius) {
+        super.setRadius(radius);
+        return this;
+    }
+
     public Planetoid setDimension(int dimension) {
         this.dimension = dimension;
         // forcePut replaces any existing key→value or value→key mapping

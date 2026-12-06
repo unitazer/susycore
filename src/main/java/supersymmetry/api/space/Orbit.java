@@ -37,6 +37,41 @@ public class Orbit {
         this.periodTicks = periodTicks;
     }
 
+    public Orbit(double semiMajorAxisAU, double eccentricity, double inclinationRad,
+                 double longitudeOfAscendingNodeRad, double argumentOfPeriapsisRad,
+                 double meanAnomalyAtEpochRad, long epochTicks, CelestialObject centralBody) {
+        this(semiMajorAxisAU, eccentricity, inclinationRad, longitudeOfAscendingNodeRad, argumentOfPeriapsisRad,
+                meanAnomalyAtEpochRad, epochTicks, derivePeriodTicks(semiMajorAxisAU, centralBody));
+    }
+
+    public static final double EARTH_YEAR_DAYS = 365.256363004D;
+    public static final double MOON_PERIOD_DAYS = 27.321661D;
+    public static final double MOON_SEMI_MAJOR_AXIS_AU = 0.00257D;
+    private static final double MIN_CENTRAL_MASS = 1.0e-6D;
+    public static final double BLOCKS_PER_EARTH_RADIUS = 400000.0D;
+    public static final long TICKS_PER_SECOND = 20L;
+    public static final long TICKS_PER_DAY = 24L * 60L * 60L * TICKS_PER_SECOND;
+
+    public static long ticksFromDays(double days) {
+        return (long) (days * TICKS_PER_DAY);
+    }
+
+    public static long ticksFromHours(double hours) {
+        return (long) (hours * 60L * 60L * TICKS_PER_SECOND);
+    }
+
+    private static long derivePeriodTicks(double semiMajorAxisAU, CelestialObject centralBody) {
+        long earthYearTicks = ticksFromDays(EARTH_YEAR_DAYS);
+        long moonPeriodTicks = ticksFromDays(MOON_PERIOD_DAYS);
+        double a3 = semiMajorAxisAU * semiMajorAxisAU * semiMajorAxisAU;
+        double centralMass = Math.max(centralBody.getMass(), MIN_CENTRAL_MASS);
+        if (centralBody instanceof Star) {
+            return Math.max(1L, Math.round(earthYearTicks * Math.sqrt(a3 / centralMass)));
+        }
+        double moonA3 = MOON_SEMI_MAJOR_AXIS_AU * MOON_SEMI_MAJOR_AXIS_AU * MOON_SEMI_MAJOR_AXIS_AU;
+        return Math.max(1L, Math.round(moonPeriodTicks * Math.sqrt(a3 / (moonA3 * centralMass))));
+    }
+
     public Vec3d computeRelativePosition(double worldTime) {
         double M = meanAnomalyAtEpochRad + 2.0 * Math.PI * (worldTime - epochTicks) / periodTicks;
         M %= 2.0 * Math.PI;
@@ -117,7 +152,7 @@ public class Orbit {
     }
 
     public static Vec3d surfacePointToLocalUp(double posX, double posZ, double planetRadius) {
-        double scale = 400000.0 * planetRadius;
+        double scale = BLOCKS_PER_EARTH_RADIUS * planetRadius;
         double phi = posX * Math.PI / scale;
         double theta = posZ * Math.PI / scale;
 
@@ -133,6 +168,10 @@ public class Orbit {
         Vec3d sunPos = computeAbsolutePosition(sun, worldTime);
         Vec3d groundPos = computeAbsolutePosition(ground, worldTime);
         Vec3d relative = sunPos.subtract(groundPos);
+        Vec3d spinAxis = ground.getRotationAxis();
+        if (spinAxis != null) {
+            relative = rotateAboutAxis(relative, spinAxis, ground.getRotationAngle(worldTime));
+        }
         double distAU = relative.length();
         if (distAU < 1e-15) return Double.NaN;
         return relative.dotProduct(localUp) / distAU;
@@ -160,7 +199,7 @@ public class Orbit {
         Vec3d toSun = sunPos.subtract(groundPos);
         double distToSun = toSun.length();
         if (distToSun < 1e-15) return false;
-        Vec3d toSunDir = toSun.normalize();
+        Vec3d toSunDir = toSun.scale(1.0 / distToSun);
         double angularRadiusSun = sun.getRadiusAU() / distToSun;
 
         for (CelestialObject child : ground.getChildBodies()) {
@@ -221,7 +260,7 @@ public class Orbit {
     }
 
     public static double planetRadiusBlocks(double planetRadiusEarthRadii) {
-        return 400000.0 * planetRadiusEarthRadii / Math.PI;
+        return BLOCKS_PER_EARTH_RADIUS * planetRadiusEarthRadii / Math.PI;
     }
 
     public static double altitudeBlocks(double posY) {

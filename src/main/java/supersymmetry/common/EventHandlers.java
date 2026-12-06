@@ -357,9 +357,9 @@ public class EventHandlers {
             ICargoInventory lander;
             int dim = entry.getDimensionId();
             Planetoid p = Planetoid.PLANETOIDS.inverse().get(dim);
-            double g = PlanetoidHandler.get(dim) == null ? SuSyValues.G0 :
-                    PlanetoidHandler.get(dim).gravity * SuSyValues.G0;
-            if (p.getSurfacePressure() > 10000 && g > 0.4) {
+            PlanetoidHandler handler = PlanetoidHandler.get(dim);
+            double g = handler == null ? SuSyValues.G0 : handler.gravity * SuSyValues.G0;
+            if (p != null && p.getSurfacePressure() > 10000 && g > 0.4) {
                 lander = new EntityEarthLandingSystem(targetWorld, entry.getX(), 350, entry.getZ());
             } else {
                 lander = new EntityLander(targetWorld, entry.getX(), 350, entry.getZ());

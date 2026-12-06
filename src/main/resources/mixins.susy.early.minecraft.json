@@ -19,6 +19,7 @@
     "RenderChunkMixin",
     "TileEntityRendererDispatcherMixin",
     "RenderGlobalMixin",
-    "WorldMixin"
+    "WorldMixin",
+    "WorldProviderMixin"
   ]
 }

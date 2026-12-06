@@ -46,14 +46,21 @@ public class SuSyDimensions {
 
         WorldProviderSpace.create(802, "low_earth_orbit")
                 .setOrbit(CelestialObjects.EARTH, new Orbit(
-                        0.00007, 0.0, Math.toRadians(51.6), 0.0, 0.0, 0.0, 0L, 110_400L))
+                        0.0000453, 0.0006, Math.toRadians(51.64), 0.0, 0.0, 0.0, 0L, CelestialObjects.EARTH))
                 .setRenderer(CelestialObjects.RENDERER)
                 .setGravity(0.0f)
                 .register();
 
         WorldProviderSpace.create(803, "saturn_orbit")
                 .setOrbit(CelestialObjects.SATURN, new Orbit(
-                        0.0015, 0.0, Math.toRadians(90.0), 0.0, 0.0, 0.0, 0L, 230_000L))
+                        0.0015, 0.0, Math.toRadians(90.0), 0.0, 0.0, 0.0, 0L, CelestialObjects.SATURN))
+                .setRenderer(CelestialObjects.RENDERER)
+                .setGravity(0.0f)
+                .register();
+
+        WorldProviderSpace.create(804, "mars_orbit")
+                .setOrbit(CelestialObjects.MARS, new Orbit(
+                        0.0000240, 0.0, Math.toRadians(25.0), 0.0, 0.0, 0.0, 0L, CelestialObjects.MARS))
                 .setRenderer(CelestialObjects.RENDERER)
                 .setGravity(0.0f)
                 .register();

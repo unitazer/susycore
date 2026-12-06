@@ -11,7 +11,7 @@ public final class SurfaceAtmosphereLayer implements SpaceLayer {
     @Override
     public void render(SpaceRenderContext frame, PlanetRenderContext planet) {
         if (!planet.fromSurface) return;
-        AtmosphereRenderUtil.renderFullscreen("atmosphere_space.vert", "atmosphere_sky.frag", frame, planet,
+        AtmosphereRenderUtil.renderFullscreen("atmosphere_space.vert", "atmosphere_raymarch.frag", frame, planet,
                 SurfaceAtmosphereLayer::setUniforms);
     }
 
@@ -22,11 +22,6 @@ public final class SurfaceAtmosphereLayer implements SpaceLayer {
         ShaderUtils.set3f(program, "u_localUp", new float[] {
                 (float) frame.localUp.x, (float) frame.localUp.y, (float) frame.localUp.z
         });
-        AtmosphereRenderUtil.setLightUniforms(program, planet);
-        ShaderUtils.set3f(program, "u_atmosphereColor", new float[] { params.colorR, params.colorG, params.colorB });
-        ShaderUtils.set1f(program, "u_atmosphereAlpha", params.alpha);
-        ShaderUtils.set1f(program, "u_atmosphereDensity", params.density);
-        ShaderUtils.set1f(program, "u_atmosphereTime", params.timeSec);
-        ShaderUtils.set1i(program, "u_atmosphereStyle", params.style);
+        AtmosphereRenderUtil.setCommonUniforms(program, frame, planet, params);
     }
 }

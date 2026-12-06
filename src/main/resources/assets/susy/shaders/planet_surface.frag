@@ -80,11 +80,10 @@ void main() {
 
     float cosTheta = dot(normal, u_sunDir);
 
-    float light = smoothstep(-0.1, 0.1, cosTheta);
+    float light = smoothstep(-0.18, 0.12, cosTheta);
 
-    float ambient = 0.0;
-    vec3 illumination = ambient + (1.0 - ambient) * light * u_sunColor;
+    vec3 illumination = mix(vec3(0.04), u_sunColor, light);
 
     vec3 color = surfaceColor.rgb * illumination;
-    FragColor = vec4(color, surfaceColor.a);
+    FragColor = vec4(color, surfaceColor.a * mix(0.06, 1.0, light));
 }

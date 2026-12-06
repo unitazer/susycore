@@ -113,6 +113,37 @@ public class CelestialRenderer extends IRenderHandler {
         GlStateManager.enableBlend();
         GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 
+        BodyRenderData surfaceData = null;
+        PlanetRenderContext groundContext = null;
+        RingParams groundRingParams = null;
+        if (ground != null) {
+            List<StarLight> groundLights = new ArrayList<>();
+            for (Star star : allStars) {
+                Vec3d sunRel = Orbit.computeAbsolutePosition(star, worldTime)
+                        .subtract(Orbit.computeAbsolutePosition(ground, worldTime));
+                double sunDist = sunRel.length();
+                if (sunDist < 1e-15) continue;
+                if (spinAxis != null) sunRel = Orbit.rotateAboutAxis(sunRel, spinAxis, spinAngle);
+                Vec3d sunDirView = Orbit.normalizeSafe(Orbit.rotateToLocalFrame(sunRel, localUp));
+                float intensity = (float) Math.min(1.0, star.getMass() / (sunDist * sunDist));
+                groundLights.add(new StarLight(sunDirView, star.getColor(), intensity));
+            }
+
+            Vec3d groundSpinAxisView = ground.getRotationAxis();
+            if (groundSpinAxisView != null) {
+                groundSpinAxisView = Orbit.rotateToLocalFrame(groundSpinAxisView, localUp);
+            }
+
+            surfaceData = new BodyRenderData(worldTime, ground, new Vec3d(0, 1, 0), 0.0,
+                    180.0, ground.getRadiusAU(), false, groundLights, groundSpinAxisView, viewMat, projMat);
+
+            float planetRadiusView = 1000.0f;
+            Vec3d hostCenterRender = new Vec3d(0, -planetRadiusView, 0);
+            groundContext = new PlanetRenderContext(surfaceData, hostCenterRender,
+                    planetRadiusView, true);
+            groundRingParams = ground.getRingParams();
+        }
+
         for (CelestialObject body : candidates) {
             if (body == ground) continue;
 
@@ -143,7 +174,7 @@ public class CelestialRenderer extends IRenderHandler {
             double pixelRadius = Math.tan(cullAngularRadiusRad) * Math.abs(projMat[5]) * mc.displayHeight * 0.5;
             if (pixelRadius < 0.6) continue;
             if (isBehindCamera(mcDir, viewMat, cullAngularRadiusRad)) continue;
-            if (isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates)) continue;
+            if (!(body instanceof Star) && isOccludedBySphere(viewerPos, rawRelative, body, positions, candidates)) continue;
 
             Vec3d bodySpinAxis = body.getRotationAxis();
             if (bodySpinAxis != null) {
@@ -158,7 +189,7 @@ public class CelestialRenderer extends IRenderHandler {
                     bodyRadiusAU, body == primary, lights, bodySpinAxis, viewMat, projMat);
 
             Vec3d hostCenterRender = new Vec3d(mcDir.x * 100f, mcDir.y * 100f, mcDir.z * 100f);
-            float hostRadiusRender = (float) (100f * Math.tan(Math.toRadians(angularSizeDeg / 2.0)));
+            float hostRadiusRender = (float) (100f * Math.sin(Math.toRadians(angularSizeDeg / 2.0)));
             PlanetRenderContext planet = new PlanetRenderContext(data, hostCenterRender, hostRadiusRender, false);
             if (ringParams != null) {
                 ringLayer.renderBack(frame, planet, ringParams);
@@ -176,29 +207,6 @@ public class CelestialRenderer extends IRenderHandler {
         }
 
         if (ground != null) {
-            Vec3d sunRel = Orbit.computeAbsolutePosition(primary, worldTime)
-                    .subtract(Orbit.computeAbsolutePosition(ground, worldTime));
-            double sunDist = sunRel.length();
-            Vec3d sunDirWorld = sunRel.normalize();
-            Vec3d sunColorVec = primary.getColor();
-            float intensity = (float) Math.min(1.0, primary.getMass() / (sunDist * sunDist));
-            List<StarLight> groundLights = new ArrayList<>();
-            groundLights.add(new StarLight(sunDirWorld, sunColorVec, intensity));
-
-            Vec3d groundSpinAxisView = ground.getRotationAxis();
-            if (groundSpinAxisView != null) {
-                groundSpinAxisView = Orbit.rotateToLocalFrame(groundSpinAxisView, localUp);
-            }
-
-            BodyRenderData surfaceData = new BodyRenderData(worldTime, ground, new Vec3d(0, 1, 0), 0.0,
-                    180.0, ground.getRadiusAU(), false, groundLights, groundSpinAxisView, viewMat, projMat);
-
-            float planetRadiusView = 1000.0f;
-            Vec3d hostCenterRender = new Vec3d(0, -planetRadiusView, 0);
-            PlanetRenderContext groundContext = new PlanetRenderContext(surfaceData, hostCenterRender,
-                    planetRadiusView, true);
-            RingParams groundRingParams = ground.getRingParams();
-
             if (groundRingParams != null) {
                 ringLayer.renderBack(frame, groundContext, groundRingParams);
             }
@@ -209,6 +217,8 @@ public class CelestialRenderer extends IRenderHandler {
 
             if (!ground.getFeatures().isEmpty()) {
                 for (CelestialFeature feature : ground.getFeatures()) {
+                    float planetRadiusView = 1000.0f;
+                    Vec3d hostCenterRender = new Vec3d(0, -planetRadiusView, 0);
                     feature.render(surfaceData, hostCenterRender, planetRadiusView, true, localUp);
                 }
             }
@@ -366,7 +376,8 @@ public class CelestialRenderer extends IRenderHandler {
                                        Map<CelestialObject, Vec3d> positions,
                                        List<CelestialObject> bodies) {
         double targetDist = targetRel.length();
-        Vec3d targetDir = targetRel.normalize();
+        if (targetDist < 1e-15) return false;
+        Vec3d targetDir = targetRel.scale(1.0 / targetDist);
 
         for (CelestialObject other : bodies) {
             if (other == target) continue;
@@ -388,14 +399,6 @@ public class CelestialRenderer extends IRenderHandler {
         if (mc.player == null) {
             return new Vec3d(0.0, 1.0, 0.0);
         }
-        Vec3d localUp = Orbit.surfacePointToLocalUp(mc.player.posX, mc.player.posZ, ground.getRadius());
-
-        Vec3d spinAxis = ground.getRotationAxis();
-        double spinAngle = ground.getRotationAngle(worldTime);
-        if (spinAxis != null) {
-            localUp = Orbit.rotateAboutAxis(localUp, spinAxis, -spinAngle);
-        }
-
-        return localUp;
+        return Orbit.getLocalUp(ground, mc.player.posX, mc.player.posZ, worldTime);
     }
 }

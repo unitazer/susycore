@@ -79,8 +79,9 @@ public class CelestialObject {
         return ESCAPE_VELOCITY_CONSTANT * Math.sqrt(mass / radius);
     }
 
-    public void setRadius(double radius) {
+    public CelestialObject setRadius(double radius) {
         this.radius = radius;
+        return this;
     }
 
     public double getRadiusAU() {

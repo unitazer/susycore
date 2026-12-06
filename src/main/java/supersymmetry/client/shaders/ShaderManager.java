@@ -27,6 +27,7 @@ import codechicken.lib.render.shader.ShaderProgram;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import supersymmetry.Supersymmetry;
 import supersymmetry.api.SusyLog;
+import supersymmetry.client.shaders.space.atmosphere.AtmosphereLuts;
 
 @SideOnly(Side.CLIENT)
 public class ShaderManager {
@@ -203,6 +204,7 @@ public class ShaderManager {
             if (id > 0) GL20.glDeleteProgram(id);
         }
         RAW_PROGRAM_CACHE.clear();
+        AtmosphereLuts.clear();
     }
 
     private static ShaderObject initShader(ShaderObject old, ShaderObject.ShaderType type, String file) {

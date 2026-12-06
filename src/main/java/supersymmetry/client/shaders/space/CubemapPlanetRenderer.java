@@ -40,7 +40,7 @@ public class CubemapPlanetRenderer implements SpaceLayer {
         if (viewMat == null || projMat == null) return;
 
         Vec3d dir = data.direction;
-        float scale = (float) (100f * Math.tan(Math.toRadians(data.angularSizeDeg / 2.0)));
+        float scale = (float) (100f * Math.sin(Math.toRadians(data.angularSizeDeg / 2.0)));
         float[] planetPos = new float[] {
                 (float) (dir.x * 100f),
                 (float) (dir.y * 100f),

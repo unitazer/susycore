@@ -34,7 +34,8 @@ public class PlanetSurfaceRenderer {
         GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glViewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
-        GL11.glDisable(GL11.GL_BLEND); // opaque surface layer
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
         // Bind 6 cubemap face textures on units 0-5
         for (int i = 0; i < 6; i++) {

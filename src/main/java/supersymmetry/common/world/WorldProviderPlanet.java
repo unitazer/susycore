@@ -104,10 +104,9 @@ public class WorldProviderPlanet extends WorldProvider {
 
     @Override
     protected void generateLightBrightnessTable() {
-        float ambientLight = 0.0f;
         for (int i = 0; i <= 15; i++) {
             float vanilla = 1.0F - i / 15.0F;
-            this.lightBrightnessTable[i] = Math.max(1.0F - vanilla * vanilla * vanilla * vanilla, ambientLight);
+            this.lightBrightnessTable[i] = 1.0F - vanilla * vanilla * vanilla * vanilla;
         }
     }
 
@@ -130,11 +129,13 @@ public class WorldProviderPlanet extends WorldProvider {
 
     @Override
     public float getStarBrightness(float partialTicks) {
+        if (!world.isRemote) return 0.0f;
         Planetoid ground = getGroundPlanet();
         if (ground == null) return 0.0f;
         double worldTime = world.getWorldTime() + partialTicks;
+        float sun = getSunBrightness(partialTicks);
         if (Orbit.isEclipse(ground, worldTime)) return 1.0f;
-        return 1.0F - getSunBrightness(partialTicks);
+        return 1.0F - sun;
     }
 
     @Override

@@ -150,7 +150,8 @@ public class WorldProviderSpace extends WorldProvider {
         CelestialObject sun = center.findPrimaryStar();
         if (sun == null) return 0.0F;
 
-        Vec3d sunDir = Orbit.computeAbsolutePosition(sun, worldTime).subtract(stationPos).normalize();
+        Vec3d sunDir = Orbit.normalizeSafe(Orbit.computeAbsolutePosition(sun, worldTime).subtract(stationPos));
+        if (sunDir.lengthSquared() < 1e-15) return 0.0F;
         return MathHelper.clamp((float) sunDir.dotProduct(up), 0.0F, 1.0F);
     }
 

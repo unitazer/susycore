@@ -186,6 +186,10 @@ dependencies {
 //    runtimeOnly(fileTree("libs/optifine") { include("*.jar") })
 }
 
+tasks.processResources {
+    outputs.upToDateWhen { false }
+}
+
 configurations {
     compileOnly {
         // exclude GNU trove, FastUtil is superior and still updated
