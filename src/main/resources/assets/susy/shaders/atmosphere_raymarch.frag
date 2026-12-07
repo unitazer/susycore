@@ -94,8 +94,9 @@ vec3 getTransmittance(float r, float mu, float d, bool rayRMuIntersectsGround) {
 }
 
 vec3 getTransmittanceToSun(float r, float muS) {
-    if (rayIntersectsGround(r, muS)) return vec3(0.0);
-    return getTransmittanceToTopAtmosphereBoundary(r, muS);
+    float rClamped = max(r, u_bottomRadiusKm);
+    if (rayIntersectsGround(rClamped, muS)) return vec3(0.0);
+    return getTransmittanceToTopAtmosphereBoundary(rClamped, muS);
 }
 
 float rayleighPhase(float cosTheta) {
