@@ -59,12 +59,12 @@ public final class AtmosphereParams {
 
     public static AtmosphereParams mars() {
         return new AtmosphereParams(
-                3389.5f, 3460.0f,
-                0.000069f, 0.000161f, 0.000392f, 11.1f,
-                0.009000f, 0.010000f, 11.1f, 0.73f,
+                3389.5f, 3445.0f,
+                0.0052f, 0.0038f, 0.0018f, 11.1f,
+                0.0020f, 0.0028f, 11.1f, 0.76f,
                 0.0f, 0.0f, 0.0f,
                 0.0f, 0.0f, 0.0f,
-                0.18f, 0.43f);
+                0.25f, 0.43f);
     }
 
     public static AtmosphereParams fromPressure(float pressureFactor) {

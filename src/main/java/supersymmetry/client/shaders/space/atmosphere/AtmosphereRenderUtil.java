@@ -619,6 +619,7 @@ public final class AtmosphereRenderUtil {
     }
 
     private static final class GlState {
+
         int program;
         int framebuffer;
         int viewport0;

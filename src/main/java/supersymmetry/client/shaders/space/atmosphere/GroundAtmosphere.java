@@ -41,11 +41,11 @@ public final class GroundAtmosphere {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc.world;
         double worldTime = world.getWorldTime() + partialTicks;
-        Vec3d localUp = mc.player == null ? new Vec3d(0.0D, 1.0D, 0.0D)
-                : Orbit.getLocalUp(active.ground, mc.player.posX, mc.player.posZ, worldTime);
+        Vec3d localUp = mc.player == null ? new Vec3d(0.0D, 1.0D, 0.0D) :
+                Orbit.getLocalUp(active.ground, mc.player.posX, mc.player.posZ, worldTime);
         List<StarLight> lights = lights(active.ground, worldTime, localUp);
-        Vec3d spinAxisView = active.ground.getRotationAxis() == null ? null
-                : Orbit.rotateToLocalFrame(active.ground.getRotationAxis(), localUp);
+        Vec3d spinAxisView = active.ground.getRotationAxis() == null ? null :
+                Orbit.rotateToLocalFrame(active.ground.getRotationAxis(), localUp);
         BodyRenderData bodyData = new BodyRenderData(worldTime, active.ground, localUp, 0.0D,
                 180.0D, active.ground.getRadiusAU(), false, lights, spinAxisView, viewMat, projMat);
         PlanetRenderContext planet = new PlanetRenderContext(bodyData,
@@ -104,6 +104,7 @@ public final class GroundAtmosphere {
     }
 
     private static final class ActiveEntry {
+
         final Planetoid ground;
         final AtmosphereParams params;
 

@@ -194,7 +194,8 @@ public class ShaderManager {
             java.io.InputStream stream = getStream(path(file));
             if (stream == null) {
                 String parent = stack.size() > 1 ? stack.toArray(new String[0])[1] : "<root>";
-                throw new RuntimeException("Missing shader include '" + file + "' from '" + parent + "'. Stack: " + includeStack(stack, null));
+                throw new RuntimeException("Missing shader include '" + file + "' from '" + parent + "'. Stack: " +
+                        includeStack(stack, null));
             }
             String source = readShader(stream);
             return expandIncludes(file, source, stack);
