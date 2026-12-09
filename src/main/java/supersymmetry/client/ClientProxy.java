@@ -75,6 +75,7 @@ import supersymmetry.api.util.SuSyUtility;
 import supersymmetry.client.event.ActiveFluidVisualHandler;
 import supersymmetry.client.event.MissingModelCreator;
 import supersymmetry.client.renderer.block.FlammableAirModelLoader;
+import supersymmetry.client.renderer.handler.AerialPerspectiveRenderer;
 import supersymmetry.client.renderer.handler.DustFogRenderer;
 import supersymmetry.client.renderer.handler.VariantCoverableBlockRenderer;
 import supersymmetry.client.renderer.particles.SusyParticleRocketFlame;
@@ -123,6 +124,7 @@ public class ClientProxy extends CommonProxy {
         SuSyMetaBlocks.registerColors();
         SuSyFluidTooltipLoader.registerTooltips();
         MinecraftForge.EVENT_BUS.register(DustFogRenderer.class);
+        MinecraftForge.EVENT_BUS.register(AerialPerspectiveRenderer.class);
     }
 
     @Override

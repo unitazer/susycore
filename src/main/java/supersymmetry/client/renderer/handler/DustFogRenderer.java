@@ -11,6 +11,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 
 import supersymmetry.api.space.Planetoid;
 import supersymmetry.api.space.dimension.WorldProviderSpace;
+import supersymmetry.client.shaders.space.atmosphere.GroundAtmosphere;
 
 @SideOnly(Side.CLIENT)
 public class DustFogRenderer {
@@ -90,13 +91,11 @@ public class DustFogRenderer {
         }
     }
 
-    private static boolean hasAtmosphere(World world) {
-        if (world == null || world.provider == null) return true;
-        int dim = world.provider.getDimension();
-        Planetoid planet = Planetoid.PLANETOIDS.inverse().get(dim);
-        if (planet != null) return planet.getSurfacePressure() > 0.0D;
-        if (world.provider instanceof WorldProviderSpace) return false;
-        return true;
+    private static boolean isVacuum(World world) {
+        if (world == null || world.provider == null) return false;
+        if (world.provider instanceof WorldProviderSpace) return true;
+        Planetoid planetoid = Planetoid.PLANETOIDS.inverse().get(world.provider.getDimension());
+        return planetoid != null && planetoid.getSurfacePressure() <= 0.0D;
     }
 
     @SubscribeEvent
@@ -107,7 +106,7 @@ public class DustFogRenderer {
             event.setCanceled(true);
             return;
         }
-        if (!hasAtmosphere(event.getEntity().world)) {
+        if (GroundAtmosphere.isActive() || isVacuum(event.getEntity().world)) {
             event.setDensity(0.0F);
             event.setCanceled(true);
         }

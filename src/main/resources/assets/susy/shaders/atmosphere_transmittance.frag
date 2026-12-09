@@ -3,8 +3,8 @@
 in vec2 v_uv;
 out vec4 FragColor;
 
-uniform float u_bottomRadius;
-uniform float u_topRadius;
+uniform float u_bottomRadiusKm;
+uniform float u_topRadiusKm;
 uniform vec3 u_rayleighScattering;
 uniform float u_rayleighDensityExpScale;
 uniform float u_mieScattering;
@@ -29,7 +29,7 @@ float safeSqrt(float a) {
 }
 
 float distanceToTopAtmosphereBoundary(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_topRadius * u_topRadius;
+    float discriminant = r * r * (mu * mu - 1.0) + u_topRadiusKm * u_topRadiusKm;
     return max(-r * mu + safeSqrt(discriminant), 0.0);
 }
 
@@ -44,10 +44,10 @@ float getUnitRangeFromTextureCoord(float u, int textureSize) {
 void getRMuFromTransmittanceTextureUv(vec2 uv, out float r, out float mu) {
     float xMu = getUnitRangeFromTextureCoord(uv.x, TRANSMITTANCE_TEXTURE_WIDTH);
     float xR = getUnitRangeFromTextureCoord(uv.y, TRANSMITTANCE_TEXTURE_HEIGHT);
-    float H = sqrt(u_topRadius * u_topRadius - u_bottomRadius * u_bottomRadius);
+    float H = sqrt(u_topRadiusKm * u_topRadiusKm - u_bottomRadiusKm * u_bottomRadiusKm);
     float rho = H * xR;
-    r = sqrt(rho * rho + u_bottomRadius * u_bottomRadius);
-    float dMin = u_topRadius - r;
+    r = sqrt(rho * rho + u_bottomRadiusKm * u_bottomRadiusKm);
+    float dMin = u_topRadiusKm - r;
     float dMax = rho + H;
     float d = dMin + xMu * (dMax - dMin);
     mu = d == 0.0 ? 1.0 : (H * H - rho * rho - d * d) / (2.0 * r * d);
@@ -85,7 +85,7 @@ vec3 computeTransmittanceToTopAtmosphereBoundary(float r, float mu) {
     for (int i = 0; i <= SAMPLE_COUNT; i++) {
         float d_i = float(i) * dx;
         float r_i = safeSqrt(d_i * d_i + 2.0 * r * mu * d_i + r * r);
-        float altitudeKm = max(r_i - u_bottomRadius, 0.0);
+        float altitudeKm = max(r_i - u_bottomRadiusKm, 0.0);
         vec3 extinction = getExtinction(altitudeKm);
         float weight_i = (i == 0 || i == SAMPLE_COUNT) ? 0.5 : 1.0;
         opticalDepth += extinction * weight_i * dx;

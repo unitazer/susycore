@@ -6,8 +6,7 @@ import static codechicken.lib.render.shader.ShaderObject.ShaderType.FRAGMENT;
 import static codechicken.lib.render.shader.ShaderObject.ShaderType.VERTEX;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -28,6 +27,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import supersymmetry.Supersymmetry;
 import supersymmetry.api.SusyLog;
 import supersymmetry.client.shaders.space.atmosphere.AtmosphereLuts;
+import supersymmetry.client.shaders.space.atmosphere.AtmosphereRenderUtil;
 
 @SideOnly(Side.CLIENT)
 public class ShaderManager {
@@ -119,8 +119,8 @@ public class ShaderManager {
         if (cached != null) return cached;
 
         try {
-            String vertSrc = readShader(getStream(path(vertFile)));
-            String fragSrc = readShader(getStream(path(fragFile)));
+            String vertSrc = loadShaderSource(vertFile);
+            String fragSrc = loadShaderSource(fragFile);
 
             int v = compileShader(GL20.GL_VERTEX_SHADER, vertFile, vertSrc);
             int f = compileShader(GL20.GL_FRAGMENT_SHADER, fragFile, fragSrc);
@@ -153,7 +153,7 @@ public class ShaderManager {
         if (cached != null) return cached;
 
         try {
-            String src = readShader(getStream(path(compFile)));
+            String src = loadShaderSource(compFile);
 
             int shader = compileShader(GL43.GL_COMPUTE_SHADER, compFile, src);
             if (shader <= 0) return -1;
@@ -181,6 +181,59 @@ public class ShaderManager {
         return String.format("/assets/%s/shaders/%s", Supersymmetry.MODID, file);
     }
 
+    private static String loadShaderSource(String file) {
+        return loadShaderSource(file, new ArrayDeque<String>());
+    }
+
+    private static String loadShaderSource(String file, ArrayDeque<String> stack) {
+        if (stack.contains(file)) {
+            throw new RuntimeException("Shader include cycle: " + includeStack(stack, file));
+        }
+        stack.push(file);
+        try {
+            java.io.InputStream stream = getStream(path(file));
+            if (stream == null) {
+                String parent = stack.size() > 1 ? stack.toArray(new String[0])[1] : "<root>";
+                throw new RuntimeException("Missing shader include '" + file + "' from '" + parent + "'. Stack: " + includeStack(stack, null));
+            }
+            String source = readShader(stream);
+            return expandIncludes(file, source, stack);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed loading shader '" + file + "'. Stack: " + includeStack(stack, null), e);
+        } finally {
+            stack.pop();
+        }
+    }
+
+    private static String expandIncludes(String file, String source, ArrayDeque<String> stack) {
+        StringBuilder out = new StringBuilder();
+        for (String line : source.split("\\R", -1)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("#include \"") && trimmed.endsWith("\"")) {
+                String include = trimmed.substring("#include \"".length(), trimmed.length() - 1);
+                out.append(loadShaderSource(include, stack));
+                out.append('\n');
+                continue;
+            }
+            out.append(line);
+            out.append('\n');
+        }
+        return out.toString();
+    }
+
+    private static String includeStack(ArrayDeque<String> stack, String tail) {
+        StringBuilder out = new StringBuilder();
+        Iterator<String> it = stack.descendingIterator();
+        while (it.hasNext()) {
+            out.append(it.next());
+            if (it.hasNext() || tail != null) out.append(" -> ");
+        }
+        if (tail != null) out.append(tail);
+        return out.toString();
+    }
+
     private static int compileShader(int type, String name, String src) {
         int id = GL20.glCreateShader(type);
         GL20.glShaderSource(id, src);
@@ -205,6 +258,7 @@ public class ShaderManager {
         }
         RAW_PROGRAM_CACHE.clear();
         AtmosphereLuts.clear();
+        AtmosphereRenderUtil.destroyDynamicLuts();
     }
 
     private static ShaderObject initShader(ShaderObject old, ShaderObject.ShaderType type, String file) {

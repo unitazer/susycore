@@ -3,8 +3,8 @@
 in vec2 v_uv;
 out vec4 FragColor;
 
-uniform float u_bottomRadius;
-uniform float u_topRadius;
+uniform float u_bottomRadiusKm;
+uniform float u_topRadiusKm;
 uniform vec3 u_rayleighScattering;
 uniform float u_rayleighDensityExpScale;
 uniform float u_mieScattering;
@@ -28,17 +28,17 @@ float clampCosine(float mu) { return clamp(mu, -1.0, 1.0); }
 float safeSqrt(float a) { return sqrt(max(a, 0.0)); }
 
 float distanceToTopAtmosphereBoundary(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_topRadius * u_topRadius;
+    float discriminant = r * r * (mu * mu - 1.0) + u_topRadiusKm * u_topRadiusKm;
     return max(-r * mu + safeSqrt(discriminant), 0.0);
 }
 
 float distanceToBottomAtmosphereBoundary(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadius * u_bottomRadius;
+    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadiusKm * u_bottomRadiusKm;
     return max(-r * mu - safeSqrt(discriminant), 0.0);
 }
 
 bool rayIntersectsGround(float r, float mu) {
-    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadius * u_bottomRadius;
+    float discriminant = r * r * (mu * mu - 1.0) + u_bottomRadiusKm * u_bottomRadiusKm;
     return mu < 0.0 && discriminant >= 0.0;
 }
 
@@ -47,10 +47,10 @@ float getTextureCoordFromUnitRange(float x, int textureSize) {
 }
 
 vec2 getTransmittanceTextureUvFromRMu(float r, float mu) {
-    float H = sqrt(u_topRadius * u_topRadius - u_bottomRadius * u_bottomRadius);
-    float rho = safeSqrt(r * r - u_bottomRadius * u_bottomRadius);
+    float H = sqrt(u_topRadiusKm * u_topRadiusKm - u_bottomRadiusKm * u_bottomRadiusKm);
+    float rho = safeSqrt(r * r - u_bottomRadiusKm * u_bottomRadiusKm);
     float d = distanceToTopAtmosphereBoundary(r, mu);
-    float dMin = u_topRadius - r;
+    float dMin = u_topRadiusKm - r;
     float dMax = rho + H;
     float xMu = (d - dMin) / max(dMax - dMin, 0.000001);
     float xR = rho / H;
@@ -91,14 +91,19 @@ vec3 getTransmittanceToTopAtmosphereBoundary(float r, float mu) {
 }
 
 vec3 getTransmittanceToSun(float r, float muS) {
-    if (rayIntersectsGround(r, muS)) return vec3(0.0);
-    return getTransmittanceToTopAtmosphereBoundary(r, muS);
+    float rClamped = max(r, u_bottomRadiusKm);
+    float r2 = rClamped * rClamped;
+    float bottom2 = u_bottomRadiusKm * u_bottomRadiusKm;
+    float muH = -safeSqrt(max(1.0 - bottom2 / max(r2, 0.000001), 0.0));
+    float horizonFade = smoothstep(muH - 0.02, muH + 0.02, muS);
+    if (horizonFade <= 0.0) return vec3(0.0);
+    return getTransmittanceToTopAtmosphereBoundary(rClamped, muS) * horizonFade;
 }
 
 void main() {
     float muS = v_uv.x * 2.0 - 1.0;
-    float altitude = clamp(v_uv.y, 0.0, 1.0) * (u_topRadius - u_bottomRadius);
-    float r = u_bottomRadius + altitude;
+    float altitude = clamp(v_uv.y, 0.0, 1.0) * (u_topRadiusKm - u_bottomRadiusKm);
+    float r = u_bottomRadiusKm + altitude;
     vec3 sunDir = normalize(vec3(safeSqrt(1.0 - muS * muS), muS, 0.0));
 
     vec3 L2nd = vec3(0.0);
@@ -134,10 +139,10 @@ void main() {
                 float r_i = safeSqrt(d_i * d_i + 2.0 * r * muView * d_i + r * r);
                 float muS_i = clampCosine((r * muS + d_i * dot(omega, sunDir)) / r_i);
 
-                vec3 extinction = getExtinction(r_i - u_bottomRadius);
+                vec3 extinction = getExtinction(r_i - u_bottomRadiusKm);
                 vec3 sampleTransmittance = exp(-extinction * dt);
                 vec3 mieScattering = vec3(0.0);
-                vec3 scattering = getScattering(r_i - u_bottomRadius, mieScattering);
+                vec3 scattering = getScattering(r_i - u_bottomRadiusKm, mieScattering);
 
                 vec3 transmittanceToSun = getTransmittanceToSun(r_i, muS_i);
 
