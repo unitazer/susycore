@@ -1,6 +1,7 @@
 package supersymmetry.client.shaders.space.ring;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.math.Vec3d;
 
 import org.lwjgl.opengl.GL11;
@@ -40,23 +41,23 @@ public final class RingRenderLayer {
         float profileInner = inner;
         float profileOuter = outer;
 
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        Minecraft.getMinecraft().getTextureManager().bindTexture(params.profileTexture);
-        int texId = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-
         try (var _ = GlStateSnapshot.capture()) {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glViewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            int prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            Minecraft.getMinecraft().getTextureManager().bindTexture(params.profileTexture);
+            int texId = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texId);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.viewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(texId);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP);
@@ -105,8 +106,8 @@ public final class RingRenderLayer {
             ShaderUtils.drawFullScreenQuad();
 
             GL20.glUseProgram(0);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(prevTex0);
         }
 
     }

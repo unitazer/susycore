@@ -6,6 +6,6 @@
   "compatibilityLevel": "JAVA_8",
   "mixins": [
     "CapabilityBreathing_IsImmuneMixin",
-    "ModItems_RegistryMixin"
+    "FieldRefMixin"
   ]
 }

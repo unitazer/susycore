@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.client.renderer.GlStateManager;
+
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -14,6 +16,7 @@ import org.lwjgl.opengl.GL30;
 import supersymmetry.SusyConfig;
 import supersymmetry.api.space.render.AtmosphereParams;
 import supersymmetry.client.shaders.ShaderManager;
+import supersymmetry.client.shaders.util.GlStateSnapshot;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
 public final class AtmosphereLuts {
@@ -56,6 +59,7 @@ public final class AtmosphereLuts {
     }
 
     public static int createTexture2D(int width, int height) {
+        int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int tex = GL11.glGenTextures();
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -64,11 +68,12 @@ public final class AtmosphereLuts {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, height, 0, GL11.GL_RGBA, GL11.GL_FLOAT,
                 (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
         return tex;
     }
 
     public static int createTexture3D(int width, int height, int depth) {
+        int prevTex = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
         int tex = GL11.glGenTextures();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, tex);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -78,7 +83,7 @@ public final class AtmosphereLuts {
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA16F, width, height, depth, 0, GL11.GL_RGBA, GL11.GL_FLOAT,
                 (ByteBuffer) null);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, prevTex);
         return tex;
     }
 
@@ -104,37 +109,42 @@ public final class AtmosphereLuts {
                                            ProgramConfigurer configurer) {
         int program = ShaderManager.getRawProgram(vert, frag);
         if (program <= 0) return false;
-
-        int fbo = GL30.glGenFramebuffers();
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
-        int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
-        if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+        try (var _ = GlStateSnapshot.capture()) {
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            int prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int fbo = GL30.glGenFramebuffers();
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+            GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
+            if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+                GL30.glDeleteFramebuffers(fbo);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+                GlStateManager.bindTexture(prevTex1);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+                GlStateManager.bindTexture(prevTex0);
+                return false;
+            }
+            GlStateManager.viewport(0, 0, width, height);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GlStateManager.disableDepth();
+            GlStateManager.disableBlend();
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.colorMask(true, true, true, true);
+            GL20.glUseProgram(program);
+            configurer.configure(program);
+            ShaderUtils.drawFullScreenQuad();
+            GL20.glUseProgram(0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.bindTexture(prevTex1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(prevTex0);
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
             GL30.glDeleteFramebuffers(fbo);
-            return false;
+            return true;
         }
-
-        GL11.glViewport(0, 0, width, height);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glColorMask(true, true, true, true);
-
-        GL20.glUseProgram(program);
-        configurer.configure(program);
-        ShaderUtils.drawFullScreenQuad();
-        GL20.glUseProgram(0);
-
-        GL13.glActiveTexture(GL13.GL_TEXTURE1);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
-        GL30.glDeleteFramebuffers(fbo);
-        return true;
     }
 
     private static void setMediumUniforms(int program, AtmosphereParams params) {

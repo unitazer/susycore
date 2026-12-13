@@ -3,6 +3,7 @@ package supersymmetry.client.shaders.space.atmosphere;
 import java.nio.FloatBuffer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.shader.Framebuffer;
 
 import org.lwjgl.BufferUtils;
@@ -157,22 +158,22 @@ public final class AtmosphereRenderUtil {
             if (depthTexture <= 0) return;
             bindFramebuffer(mcFbo);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glViewport(0, 0, mcFbo.framebufferWidth, mcFbo.framebufferHeight);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.viewport(0, 0, mcFbo.framebufferWidth, mcFbo.framebufferHeight);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
             int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(depthTexture);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
             int prevTex2 = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, aerialPerspectiveTexture);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
             GL20.glUseProgram(program);
             ShaderUtils.set1i(program, "u_depth", 1);
@@ -183,11 +184,11 @@ public final class AtmosphereRenderUtil {
             ShaderUtils.drawFullScreenQuad();
             GL20.glUseProgram(0);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, prevTex2);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.bindTexture(prevTex1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         }
     }
 
@@ -258,20 +259,20 @@ public final class AtmosphereRenderUtil {
             GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, skyViewTexture,
                     0);
             if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) return false;
-            GL11.glViewport(0, 0, SusyConfig.Atmosphere.skyViewWidth, SusyConfig.Atmosphere.skyViewHeight);
+            GlStateManager.viewport(0, 0, SusyConfig.Atmosphere.skyViewWidth, SusyConfig.Atmosphere.skyViewHeight);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.disableDepth();
+            GlStateManager.disableBlend();
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
             int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.transmittance);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(luts.transmittance);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
             int prevTex2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.multiScatter);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(luts.multiScatter);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             GL20.glUseProgram(program);
             setCommonUniforms(program, frame, planet, params);
             ShaderUtils.set3f(program, "u_localUp", new float[] {
@@ -281,11 +282,11 @@ public final class AtmosphereRenderUtil {
             ShaderUtils.set1i(program, "u_multiScatterLUT", 2);
             ShaderUtils.drawFullScreenQuad();
             GL20.glUseProgram(0);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex2);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(prevTex2);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.bindTexture(prevTex1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             return true;
         }
     }
@@ -298,34 +299,34 @@ public final class AtmosphereRenderUtil {
         try (var _ = GlStateSnapshot.capture()) {
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, aerialPerspectiveFbo);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.disableDepth();
+            GlStateManager.disableBlend();
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
             int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
             int prevTex2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             for (int slice = 0; slice < SusyConfig.Atmosphere.aerialPerspectiveDepth; slice++) {
                 GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, aerialPerspectiveTexture, 0,
                         slice);
                 if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
                     GL20.glUseProgram(0);
-                    GL13.glActiveTexture(GL13.GL_TEXTURE2);
-                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex2);
-                    GL13.glActiveTexture(GL13.GL_TEXTURE1);
-                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-                    GL13.glActiveTexture(GL13.GL_TEXTURE0);
+                    GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+                    GlStateManager.bindTexture(prevTex2);
+                    GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+                    GlStateManager.bindTexture(prevTex1);
+                    GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
                     return false;
                 }
-                GL11.glViewport(0, 0, SusyConfig.Atmosphere.aerialPerspectiveWidth, SusyConfig.Atmosphere.aerialPerspectiveHeight);
-                GL13.glActiveTexture(GL13.GL_TEXTURE1);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.transmittance);
-                GL13.glActiveTexture(GL13.GL_TEXTURE2);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.multiScatter);
-                GL13.glActiveTexture(GL13.GL_TEXTURE0);
+                GlStateManager.viewport(0, 0, SusyConfig.Atmosphere.aerialPerspectiveWidth, SusyConfig.Atmosphere.aerialPerspectiveHeight);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+                GlStateManager.bindTexture(luts.transmittance);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+                GlStateManager.bindTexture(luts.multiScatter);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
                 GL20.glUseProgram(program);
                 setCommonUniforms(program, frame, planet, params);
                 ShaderUtils.setMat4(program, "u_invView", ShaderUtils.invertMat4(frame.viewMatrix));
@@ -338,11 +339,11 @@ public final class AtmosphereRenderUtil {
                 ShaderUtils.drawFullScreenQuad();
             }
             GL20.glUseProgram(0);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex2);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(prevTex2);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.bindTexture(prevTex1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             return true;
         }
     }
@@ -382,20 +383,20 @@ public final class AtmosphereRenderUtil {
             Framebuffer mcFbo = Minecraft.getMinecraft().getFramebuffer();
             bindFramebuffer(mcFbo);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glViewport(0, 0, mcFbo == null ? Minecraft.getMinecraft().displayWidth : mcFbo.framebufferWidth,
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.viewport(0, 0, mcFbo == null ? Minecraft.getMinecraft().displayWidth : mcFbo.framebufferWidth,
                     mcFbo == null ? Minecraft.getMinecraft().displayHeight : mcFbo.framebufferHeight);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE3);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE3);
             int prevTex3 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, skyViewTexture);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(skyViewTexture);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
             GL20.glUseProgram(program);
             ShaderUtils.setMat4(program, "u_invView", ShaderUtils.invertMat4(frame.viewMatrix));
@@ -408,9 +409,9 @@ public final class AtmosphereRenderUtil {
             ShaderUtils.drawFullScreenQuad();
             GL20.glUseProgram(0);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE3);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex3);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE3);
+            GlStateManager.bindTexture(prevTex3);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         }
     }
 
@@ -430,23 +431,23 @@ public final class AtmosphereRenderUtil {
             Framebuffer mcFbo = Minecraft.getMinecraft().getFramebuffer();
             bindFramebuffer(mcFbo);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glViewport(0, 0, mcFbo == null ? Minecraft.getMinecraft().displayWidth : mcFbo.framebufferWidth,
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GlStateManager.viewport(0, 0, mcFbo == null ? Minecraft.getMinecraft().displayWidth : mcFbo.framebufferWidth,
                     mcFbo == null ? Minecraft.getMinecraft().displayHeight : mcFbo.framebufferHeight);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
             int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.transmittance);
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(luts.transmittance);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
             int prevTex2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, luts.multiScatter);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.bindTexture(luts.multiScatter);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
             GL20.glUseProgram(program);
             uniforms.set(program, frame, planet, params);
@@ -455,11 +456,11 @@ public final class AtmosphereRenderUtil {
             ShaderUtils.drawFullScreenQuad();
             GL20.glUseProgram(0);
 
-            GL13.glActiveTexture(GL13.GL_TEXTURE2);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex2);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE2);
+            GlStateManager.bindTexture(prevTex2);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1);
+            GlStateManager.bindTexture(prevTex1);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         }
     }
 

@@ -3,6 +3,7 @@ package supersymmetry.client.shaders.space;
 import static supersymmetry.client.shaders.util.ShaderUtils.invertMat4;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
@@ -64,13 +65,13 @@ public class SunGlowRenderer implements SpaceLayer {
 
         try (var _ = GlStateSnapshot.capture()) {
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.viewport(0, 0, mc.displayWidth, mc.displayHeight);
+            GlStateManager.enableBlend();
+            GlStateManager.blendFunc(GL11.GL_ONE, GL11.GL_ONE);
 
             GL20.glUseProgram(progId);
             ShaderUtils.setUniform3f(progId, "u_sunDir", sunDir[0], sunDir[1], sunDir[2]);

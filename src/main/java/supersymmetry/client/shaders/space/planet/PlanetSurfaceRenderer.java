@@ -3,6 +3,7 @@ package supersymmetry.client.shaders.space.planet;
 import static supersymmetry.client.shaders.util.ShaderUtils.invertMat4;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
 
 import org.lwjgl.opengl.*;
 
@@ -29,25 +30,28 @@ public class PlanetSurfaceRenderer {
             return;
 
         try (var _ = GlStateSnapshot.capture()) {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glViewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-            // Bind 6 cubemap face textures on units 0-5
+            int[] prevTex = new int[6];
             for (int i = 0; i < 6; i++) {
-                GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, faceTexIds[i]);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE0 + i);
+                prevTex[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             }
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.disableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.disableCull();
+            GlStateManager.viewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+            for (int i = 0; i < 6; i++) {
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE0 + i);
+                GlStateManager.bindTexture(faceTexIds[i]);
+            }
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
 
             GL20.glUseProgram(prog);
 
-            // Face samplers
             for (int i = 0; i < 6; i++) {
                 ShaderUtils.set1i(prog, "u_face" + i, i);
             }
@@ -65,10 +69,10 @@ public class PlanetSurfaceRenderer {
 
             GL20.glUseProgram(0);
             for (int i = 5; i >= 0; i--) {
-                GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+                GlStateManager.setActiveTexture(GL13.GL_TEXTURE0 + i);
+                GlStateManager.bindTexture(prevTex[i]);
             }
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         }
 
     }

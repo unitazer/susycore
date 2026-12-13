@@ -3,12 +3,14 @@ package supersymmetry.client.shaders.util;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
+import net.minecraft.client.renderer.GlStateManager;
+
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
-
 //this unfortunately seems to me like the lesser evil,
 //GlStateManager has a static gl state cache which breaks when GL11.gl(Push/Pop)Attrib is used, it even got a comment
 //saying Do not use (see MinecraftForge issue #1637)
@@ -40,15 +42,17 @@ public final class GlStateSnapshot implements AutoCloseable {
     private final boolean colorMaskG;
     private final boolean colorMaskB;
     private final boolean colorMaskA;
-    private final int blendSrc;
-    private final int blendDst;
+    private final int blendSrcRgb;
+    private final int blendDstRgb;
+    private final int blendSrcAlpha;
+    private final int blendDstAlpha;
     private final int activeTexture;
 
     private GlStateSnapshot(int program, int framebuffer, int viewport0, int viewport1, int viewport2, int viewport3,
                             boolean scissor, boolean depth, boolean blend, boolean cull, boolean alphaTest,
                             boolean depthMask, boolean colorMaskR, boolean colorMaskG, boolean colorMaskB,
                             boolean colorMaskA,
-                            int blendSrc, int blendDst, int activeTexture) {
+                            int blendSrcRgb, int blendDstRgb, int blendSrcAlpha, int blendDstAlpha, int activeTexture) {
         this.program = program;
         this.framebuffer = framebuffer;
         this.viewport0 = viewport0;
@@ -65,8 +69,10 @@ public final class GlStateSnapshot implements AutoCloseable {
         this.colorMaskG = colorMaskG;
         this.colorMaskB = colorMaskB;
         this.colorMaskA = colorMaskA;
-        this.blendSrc = blendSrc;
-        this.blendDst = blendDst;
+        this.blendSrcRgb = blendSrcRgb;
+        this.blendDstRgb = blendDstRgb;
+        this.blendSrcAlpha = blendSrcAlpha;
+        this.blendDstAlpha = blendDstAlpha;
         this.activeTexture = activeTexture;
     }
 
@@ -93,8 +99,10 @@ public final class GlStateSnapshot implements AutoCloseable {
                 BYTE_BUF_16.get(1) != 0,
                 BYTE_BUF_16.get(2) != 0,
                 BYTE_BUF_16.get(3) != 0,
-                GL11.glGetInteger(GL11.GL_BLEND_SRC),
-                GL11.glGetInteger(GL11.GL_BLEND_DST),
+                GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),
+                GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
+                GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA),
+                GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA),
                 GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE));
     }
 
@@ -106,19 +114,19 @@ public final class GlStateSnapshot implements AutoCloseable {
     public void restore() {
         GL20.glUseProgram(program);
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
-        GL11.glViewport(viewport0, viewport1, viewport2, viewport3);
-        setEnabled(GL11.GL_SCISSOR_TEST, scissor);
-        setEnabled(GL11.GL_DEPTH_TEST, depth);
-        setEnabled(GL11.GL_BLEND, blend);
-        setEnabled(GL11.GL_CULL_FACE, cull);
-        setEnabled(GL11.GL_ALPHA_TEST, alphaTest);
-        GL11.glDepthMask(depthMask);
-        GL11.glColorMask(colorMaskR, colorMaskG, colorMaskB, colorMaskA);
-        GL11.glBlendFunc(blendSrc, blendDst);
-        GL13.glActiveTexture(activeTexture);
+        GlStateManager.viewport(viewport0, viewport1, viewport2, viewport3);
+        setEnabledRaw(GL11.GL_SCISSOR_TEST, scissor);
+        if (depth) GlStateManager.enableDepth(); else GlStateManager.disableDepth();
+        GlStateManager.depthMask(depthMask);
+        if (blend) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
+        GlStateManager.tryBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+        if (cull) GlStateManager.enableCull(); else GlStateManager.disableCull();
+        if (alphaTest) GlStateManager.enableAlpha(); else GlStateManager.disableAlpha();
+        GlStateManager.colorMask(colorMaskR, colorMaskG, colorMaskB, colorMaskA);
+        GlStateManager.setActiveTexture(activeTexture);
     }
 
-    private static void setEnabled(int cap, boolean enabled) {
+    private static void setEnabledRaw(int cap, boolean enabled) {
         if (enabled) {
             GL11.glEnable(cap);
         } else {
