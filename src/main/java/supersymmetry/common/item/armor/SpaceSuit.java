@@ -44,6 +44,7 @@ import software.bernie.geckolib3.core.manager.AnimationFactory;
 import supersymmetry.api.items.IGeoMetaArmor;
 import supersymmetry.client.renderer.handler.GeoMetaArmorRenderer;
 import supersymmetry.client.shaders.ShaderManager;
+import supersymmetry.client.shaders.util.GlStateSnapshot;
 import supersymmetry.common.event.DimensionBreathabilityHandler;
 import supersymmetry.common.item.SuSyArmorItem;
 
@@ -219,136 +220,118 @@ public class SpaceSuit extends BreathingApparatus implements IGeoMetaArmor {
 
     @SideOnly(Side.CLIENT)
     @Override
-    public void renderHelmetOverlay(ItemStack stack, EntityPlayer player,
-                                    ScaledResolution resolution, float partialTicks) {
+    public void renderHelmetOverlay(ItemStack stack, EntityPlayer player, ScaledResolution resolution, float partialTicks) {
         int punctures = getPunctures(stack);
-        int tapedHoles = getTapedHoles(stack);
-        float[] holeData = null;
-        if (punctures > 0) {
-            holeData = getHoleData(punctures);
-        }
-
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
-        glDisable(GL_DEPTH_TEST);
-        glDepthMask(false);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_DST_COLOR, GL_ZERO);
-        glDisable(GL_ALPHA_TEST);
-
-        int sf = resolution.getScaleFactor();
-        int fbW = resolution.getScaledWidth() * sf;
-        int fbH = resolution.getScaledHeight() * sf;
-
-        if (holeData != null && tapedHoles > 0) {
-            int totalPositions = Math.min(punctures, MAX_PUNCTURES);
-
-            GlStateManager.matrixMode(GL_PROJECTION);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-            GlStateManager.matrixMode(GL_MODELVIEW);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-
-            glEnable(GL_TEXTURE_2D);
-            glColor4f(1, 1, 1, 1);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            Minecraft.getMinecraft().getTextureManager()
-                    .bindTexture(new ResourceLocation("susy", "textures/armor/tape2.png"));
-
-            Tessellator tess = Tessellator.getInstance();
-            BufferBuilder buf = tess.getBuffer();
-            buf.begin(GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-
-            for (int i = 0; i < totalPositions; i++) {
-                if (!isTaped(stack, i)) continue;
-                float u = holeData[i * 3];
-                float v = holeData[i * 3 + 1];
-                float px = u * fbW;
-                float py = v * fbH;
-
-                float h = fbH * 0.075f;
-                float hw = h * 1.6f;
-                float hh = h * 0.8f;
-
-                Random rng = new Random(i * 0x12312312L);
-                float a = (float) (rng.nextFloat() * Math.PI * 2);
-                float cos = (float) Math.cos(a);
-                float sin = (float) Math.sin(a);
-
-                float[] xs = { -hw, hw, hw, -hw };
-                float[] ys = { -hh, -hh, hh, hh };
-                float[] texU = { 0, 1, 1, 0 };
-                float[] texV = { 0, 0, 1, 1 };
-                for (int j = 0; j < 4; j++) {
-                    float rx = xs[j] * cos - ys[j] * sin;
-                    float ry = xs[j] * sin + ys[j] * cos;
-                    buf.pos((px + rx) * 2 / fbW - 1, (py + ry) * 2 / fbH - 1, 0)
-                            .tex(texU[j], texV[j]).endVertex();
-                }
-            }
-            tess.draw();
-
-            glBlendFunc(GL_DST_COLOR, GL_ZERO);
-
-            GlStateManager.matrixMode(GL_PROJECTION);
-            GlStateManager.popMatrix();
-            GlStateManager.matrixMode(GL_MODELVIEW);
-            GlStateManager.popMatrix();
-        }
-
-        int program = ShaderManager.getRawProgram("visor.vert", "visor.frag");
-        if (program > 0) {
-            GL20.glUseProgram(program);
-            GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_resolution"), fbW, fbH);
-            int holeCount = holeData != null ? Math.min(punctures, MAX_PUNCTURES) : 0;
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeCount"), holeCount);
-
+        float[] holeData = punctures > 0 ? getHoleData(punctures) : null;
+        try (var _ = GlStateSnapshot.capture()) {
+            boolean tex2d = glIsEnabled(GL_TEXTURE_2D);
             glActiveTexture(GL_TEXTURE0);
-            Minecraft.getMinecraft().getTextureManager()
-                    .bindTexture(new ResourceLocation("susy", "textures/armor/hole_mask.png"));
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeMask"), 0);
+            int prevTex0 = glGetInteger(GL_TEXTURE_BINDING_2D);
+            glActiveTexture(GL_TEXTURE1);
+            int prevTex1 = glGetInteger(GL_TEXTURE_BINDING_2D);
+            glActiveTexture(GL_TEXTURE0);
+            glDisable(GL_DEPTH_TEST);
+            glDepthMask(false);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_DST_COLOR, GL_ZERO);
+            glDisable(GL_ALPHA_TEST);
+
+            int sf = resolution.getScaleFactor();
+            int fbW = resolution.getScaledWidth() * sf;
+            int fbH = resolution.getScaledHeight() * sf;
+
+            if (holeData != null && getTapedHoles(stack) > 0) {
+                GlStateManager.matrixMode(GL_PROJECTION);
+                GlStateManager.pushMatrix();
+                GlStateManager.loadIdentity();
+                GlStateManager.matrixMode(GL_MODELVIEW);
+                GlStateManager.pushMatrix();
+                GlStateManager.loadIdentity();
+                glEnable(GL_TEXTURE_2D);
+                glColor4f(1, 1, 1, 1);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation("susy", "textures/armor/tape2.png"));
+                var tess = Tessellator.getInstance();
+                var buf = tess.getBuffer();
+                buf.begin(GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+                int totalPositions = Math.min(punctures, MAX_PUNCTURES);
+                for (int i = 0; i < totalPositions; i++) {
+                    if (!isTaped(stack, i)) continue;
+                    float px = holeData[i * 3] * fbW;
+                    float py = holeData[i * 3 + 1] * fbH;
+                    float h = fbH * 0.075f;
+                    float hw = h * 1.6f;
+                    float hh = h * 0.8f;
+                    var rng = new Random(i * 0x12312312L);
+                    float a = (float) (rng.nextFloat() * Math.PI * 2);
+                    float cos = (float) Math.cos(a);
+                    float sin = (float) Math.sin(a);
+                    float[] xs = { -hw, hw, hw, -hw };
+                    float[] ys = { -hh, -hh, hh, hh };
+                    float[] texU = { 0, 1, 1, 0 };
+                    float[] texV = { 0, 0, 1, 1 };
+                    for (int j = 0; j < 4; j++) {
+                        float rx = xs[j] * cos - ys[j] * sin;
+                        float ry = xs[j] * sin + ys[j] * cos;
+                        buf.pos((px + rx) * 2 / fbW - 1, (py + ry) * 2 / fbH - 1, 0).tex(texU[j], texV[j]).endVertex();
+                    }
+                }
+                tess.draw();
+                glBlendFunc(GL_DST_COLOR, GL_ZERO);
+                GlStateManager.matrixMode(GL_PROJECTION);
+                GlStateManager.popMatrix();
+                GlStateManager.matrixMode(GL_MODELVIEW);
+                GlStateManager.popMatrix();
+            }
+
+            int program = ShaderManager.getRawProgram("visor.vert", "visor.frag");
+            if (program > 0) {
+                GL20.glUseProgram(program);
+                GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_resolution"), fbW, fbH);
+                int holeCount = holeData != null ? Math.min(punctures, MAX_PUNCTURES) : 0;
+                GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeCount"), holeCount);
+                glActiveTexture(GL_TEXTURE0);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation("susy", "textures/armor/hole_mask.png"));
+                GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeMask"), 0);
+                glActiveTexture(GL_TEXTURE1);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation("susy", "textures/armor/hole_tex.png"));
+                GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeTex"), 1);
+                glActiveTexture(GL_TEXTURE0);
+                for (int i = 0; i < holeCount; i++) {
+                    int loc = GL20.glGetUniformLocation(program, String.format("u_holes[%d]", i));
+                    if (loc >= 0) GL20.glUniform3f(loc, holeData[i * 3], holeData[i * 3 + 1], holeData[i * 3 + 2]);
+                }
+                GlStateManager.matrixMode(GL_PROJECTION);
+                GlStateManager.pushMatrix();
+                GlStateManager.loadIdentity();
+                GlStateManager.matrixMode(GL_MODELVIEW);
+                GlStateManager.pushMatrix();
+                GlStateManager.loadIdentity();
+                var tess = Tessellator.getInstance();
+                var buf = tess.getBuffer();
+                buf.begin(GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+                buf.pos(-1, 1, 0).tex(0, 0).endVertex();
+                buf.pos(-1, -1, 0).tex(0, 1).endVertex();
+                buf.pos(1, -1, 0).tex(1, 1).endVertex();
+                buf.pos(1, 1, 0).tex(1, 0).endVertex();
+                tess.draw();
+                GlStateManager.matrixMode(GL_PROJECTION);
+                GlStateManager.popMatrix();
+                GlStateManager.matrixMode(GL_MODELVIEW);
+                GlStateManager.popMatrix();
+                GL20.glUseProgram(0);
+            }
 
             glActiveTexture(GL_TEXTURE1);
-            Minecraft.getMinecraft().getTextureManager()
-                    .bindTexture(new ResourceLocation("susy", "textures/armor/hole_tex.png"));
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_holeTex"), 1);
+            glBindTexture(GL_TEXTURE_2D, prevTex1);
             glActiveTexture(GL_TEXTURE0);
-
-            for (int i = 0; i < holeCount; i++) {
-                int loc = GL20.glGetUniformLocation(program, String.format("u_holes[%d]", i));
-                if (loc >= 0) {
-                    GL20.glUniform3f(loc, holeData[i * 3], holeData[i * 3 + 1], holeData[i * 3 + 2]);
-                }
-            }
-
-            GlStateManager.matrixMode(GL_PROJECTION);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
+            glBindTexture(GL_TEXTURE_2D, prevTex0);
+            if (tex2d) glEnable(GL_TEXTURE_2D);
+            else glDisable(GL_TEXTURE_2D);
+            GlStateManager.color(1f, 1f, 1f, 1f);
             GlStateManager.matrixMode(GL_MODELVIEW);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-
-            Tessellator tess = Tessellator.getInstance();
-            BufferBuilder buf = tess.getBuffer();
-            buf.begin(GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-            buf.pos(-1, 1, 0).tex(0, 0).endVertex();
-            buf.pos(-1, -1, 0).tex(0, 1).endVertex();
-            buf.pos(1, -1, 0).tex(1, 1).endVertex();
-            buf.pos(1, 1, 0).tex(1, 0).endVertex();
-            tess.draw();
-
-            GlStateManager.matrixMode(GL_PROJECTION);
-            GlStateManager.popMatrix();
-            GlStateManager.matrixMode(GL_MODELVIEW);
-            GlStateManager.popMatrix();
-
-            GL20.glUseProgram(0);
-        } else {
-            // 🙏
         }
 
-        glPopAttrib();
     }
 
     @Override

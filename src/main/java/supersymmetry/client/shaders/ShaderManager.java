@@ -5,6 +5,7 @@ import static codechicken.lib.render.shader.ShaderHelper.readShader;
 import static codechicken.lib.render.shader.ShaderObject.ShaderType.FRAGMENT;
 import static codechicken.lib.render.shader.ShaderObject.ShaderType.VERTEX;
 
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -187,22 +188,21 @@ public class ShaderManager {
 
     private static String loadShaderSource(String file, ArrayDeque<String> stack) {
         if (stack.contains(file)) {
-            throw new RuntimeException("Shader include cycle: " + includeStack(stack, file));
+            throw new RuntimeException(String.format("Shader include cycle: %s", includeStack(stack, file)));
         }
         stack.push(file);
         try {
-            java.io.InputStream stream = getStream(path(file));
+            InputStream stream = getStream(path(file));
             if (stream == null) {
                 String parent = stack.size() > 1 ? stack.toArray(new String[0])[1] : "<root>";
-                throw new RuntimeException("Missing shader include '" + file + "' from '" + parent + "'. Stack: " +
-                        includeStack(stack, null));
+                throw new RuntimeException(String.format("Missing shader include '%s' from '%s'. Stack: %s", file, parent, includeStack(stack, null)));
             }
             String source = readShader(stream);
             return expandIncludes(file, source, stack);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Failed loading shader '" + file + "'. Stack: " + includeStack(stack, null), e);
+            throw new RuntimeException(String.format("Failed loading shader '%s'. Stack: %s", file, includeStack(stack, null)), e);
         } finally {
             stack.pop();
         }

@@ -15,6 +15,7 @@ import supersymmetry.api.space.render.PlanetRenderContext;
 import supersymmetry.api.space.render.SpaceLayer;
 import supersymmetry.api.space.render.SpaceRenderContext;
 import supersymmetry.client.shaders.ShaderManager;
+import supersymmetry.client.shaders.util.GlStateSnapshot;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
 public class SunGlowRenderer implements SpaceLayer {
@@ -61,30 +62,31 @@ public class SunGlowRenderer implements SpaceLayer {
                         (detailFadeEnd - detailFadeStart),
                 0.0f, 1.0f);
 
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        GL11.glColorMask(true, true, true, true);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
+        try (var _ = GlStateSnapshot.capture()) {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL11.glColorMask(true, true, true, true);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
 
-        GL20.glUseProgram(progId);
-        ShaderUtils.setUniform3f(progId, "u_sunDir", sunDir[0], sunDir[1], sunDir[2]);
-        ShaderUtils.setUniform1f(progId, "u_angularRadius", angularRadius);
-        ShaderUtils.setUniform3f(progId, "u_sunColor", sunColor[0], sunColor[1], sunColor[2]);
-        ShaderUtils.setUniform1f(progId, "u_diskIntensity", diskIntensity);
-        ShaderUtils.setUniform1f(progId, "u_time", time);
-        ShaderUtils.setUniform1f(progId, "u_limbDarkening", limbDarkening);
-        ShaderUtils.setUniform1f(progId, "u_coronaScale", coronaScale);
-        ShaderUtils.setUniform1f(progId, "u_detail", detail);
-        ShaderUtils.setUniformMat4(progId, "u_invView", invertMat4(viewMat));
-        ShaderUtils.setUniformMat4(progId, "u_invProjection", invertMat4(projMat));
+            GL20.glUseProgram(progId);
+            ShaderUtils.setUniform3f(progId, "u_sunDir", sunDir[0], sunDir[1], sunDir[2]);
+            ShaderUtils.setUniform1f(progId, "u_angularRadius", angularRadius);
+            ShaderUtils.setUniform3f(progId, "u_sunColor", sunColor[0], sunColor[1], sunColor[2]);
+            ShaderUtils.setUniform1f(progId, "u_diskIntensity", diskIntensity);
+            ShaderUtils.setUniform1f(progId, "u_time", time);
+            ShaderUtils.setUniform1f(progId, "u_limbDarkening", limbDarkening);
+            ShaderUtils.setUniform1f(progId, "u_coronaScale", coronaScale);
+            ShaderUtils.setUniform1f(progId, "u_detail", detail);
+            ShaderUtils.setUniformMat4(progId, "u_invView", invertMat4(viewMat));
+            ShaderUtils.setUniformMat4(progId, "u_invProjection", invertMat4(projMat));
 
-        ShaderUtils.drawFullScreenQuad();
-        GL20.glUseProgram(0);
-        GL11.glPopAttrib();
+            ShaderUtils.drawFullScreenQuad();
+            GL20.glUseProgram(0);
+        }
+
     }
 }

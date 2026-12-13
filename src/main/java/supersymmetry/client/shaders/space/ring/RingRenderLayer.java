@@ -12,6 +12,7 @@ import supersymmetry.api.space.render.PlanetRenderContext;
 import supersymmetry.api.space.render.RingParams;
 import supersymmetry.api.space.render.SpaceRenderContext;
 import supersymmetry.client.shaders.ShaderManager;
+import supersymmetry.client.shaders.util.GlStateSnapshot;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
 public final class RingRenderLayer {
@@ -39,72 +40,75 @@ public final class RingRenderLayer {
         float profileInner = inner;
         float profileOuter = outer;
 
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        int prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         Minecraft.getMinecraft().getTextureManager().bindTexture(params.profileTexture);
         int texId = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        GL11.glColorMask(true, true, true, true);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glViewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        try (var _ = GlStateSnapshot.capture()) {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL11.glColorMask(true, true, true, true);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glViewport(0, 0, Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texId);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texId);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
 
-        GL20.glUseProgram(program);
-        ShaderUtils.setMat4(program, "u_invView", ShaderUtils.invertMat4(frame.viewMatrix));
-        ShaderUtils.setMat4(program, "u_invProjection", ShaderUtils.invertMat4(frame.projectionMatrix));
-        ShaderUtils.set3f(program, "u_planetPos", new float[] {
-                (float) planet.hostCenterRender.x,
-                (float) planet.hostCenterRender.y,
-                (float) planet.hostCenterRender.z
-        });
-        ShaderUtils.set1f(program, "u_planetRadius", planet.hostRadiusRender);
-        ShaderUtils.set3f(program, "u_ringNormal",
-                new float[] { (float) normal.x, (float) normal.y, (float) normal.z });
-        ShaderUtils.set1f(program, "u_ringInner", inner);
-        ShaderUtils.set1f(program, "u_ringOuter", outer);
-        ShaderUtils.set1f(program, "u_profileInner", profileInner);
-        ShaderUtils.set1f(program, "u_profileOuter", profileOuter);
-        ShaderUtils.set3f(program, "u_ringColor", new float[] {
-                (float) params.color.x, (float) params.color.y, (float) params.color.z
-        });
-        ShaderUtils.set1f(program, "u_ringAlpha", params.alpha);
-        ShaderUtils.set1i(program, "u_mode", mode);
-        ShaderUtils.set1i(program, "u_profileTex", 0);
-        ShaderUtils.set1f(program, "u_time", 0.0f);
+            GL20.glUseProgram(program);
+            ShaderUtils.setMat4(program, "u_invView", ShaderUtils.invertMat4(frame.viewMatrix));
+            ShaderUtils.setMat4(program, "u_invProjection", ShaderUtils.invertMat4(frame.projectionMatrix));
+            ShaderUtils.set3f(program, "u_planetPos", new float[] {
+                    (float) planet.hostCenterRender.x,
+                    (float) planet.hostCenterRender.y,
+                    (float) planet.hostCenterRender.z
+            });
+            ShaderUtils.set1f(program, "u_planetRadius", planet.hostRadiusRender);
+            ShaderUtils.set3f(program, "u_ringNormal",
+                    new float[] { (float) normal.x, (float) normal.y, (float) normal.z });
+            ShaderUtils.set1f(program, "u_ringInner", inner);
+            ShaderUtils.set1f(program, "u_ringOuter", outer);
+            ShaderUtils.set1f(program, "u_profileInner", profileInner);
+            ShaderUtils.set1f(program, "u_profileOuter", profileOuter);
+            ShaderUtils.set3f(program, "u_ringColor", new float[] {
+                    (float) params.color.x, (float) params.color.y, (float) params.color.z
+            });
+            ShaderUtils.set1f(program, "u_ringAlpha", params.alpha);
+            ShaderUtils.set1i(program, "u_mode", mode);
+            ShaderUtils.set1i(program, "u_profileTex", 0);
+            ShaderUtils.set1f(program, "u_time", 0.0f);
 
-        Vec3d sunDir = null;
-        float sunIntensity = 0.0f;
-        if (planet.bodyData.lights != null && !planet.bodyData.lights.isEmpty()) {
-            sunDir = planet.bodyData.lights.get(0).direction;
-            sunIntensity = (float) planet.bodyData.lights.get(0).intensity;
+            Vec3d sunDir = null;
+            float sunIntensity = 0.0f;
+            if (planet.bodyData.lights != null && !planet.bodyData.lights.isEmpty()) {
+                sunDir = planet.bodyData.lights.get(0).direction;
+                sunIntensity = (float) planet.bodyData.lights.get(0).intensity;
+            }
+            if (sunDir != null) {
+                ShaderUtils.set3f(program, "u_sunDir",
+                        new float[] { (float) sunDir.x, (float) sunDir.y, (float) sunDir.z });
+                ShaderUtils.set1f(program, "u_sunIntensity", sunIntensity);
+                ShaderUtils.set1i(program, "u_hasSun", 1);
+            } else {
+                ShaderUtils.set3f(program, "u_sunDir", new float[] { 0.0f, 1.0f, 0.0f });
+                ShaderUtils.set1f(program, "u_sunIntensity", 0.0f);
+                ShaderUtils.set1i(program, "u_hasSun", 0);
+            }
+
+            ShaderUtils.drawFullScreenQuad();
+
+            GL20.glUseProgram(0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0);
         }
-        if (sunDir != null) {
-            ShaderUtils.set3f(program, "u_sunDir",
-                    new float[] { (float) sunDir.x, (float) sunDir.y, (float) sunDir.z });
-            ShaderUtils.set1f(program, "u_sunIntensity", sunIntensity);
-            ShaderUtils.set1i(program, "u_hasSun", 1);
-        } else {
-            ShaderUtils.set3f(program, "u_sunDir", new float[] { 0.0f, 1.0f, 0.0f });
-            ShaderUtils.set1f(program, "u_sunIntensity", 0.0f);
-            ShaderUtils.set1i(program, "u_hasSun", 0);
-        }
 
-        ShaderUtils.drawFullScreenQuad();
-
-        GL20.glUseProgram(0);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL11.glPopAttrib();
     }
 
     private static Vec3d resolveNormal(PlanetRenderContext planet) {

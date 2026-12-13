@@ -62,7 +62,6 @@ public class RocketRenderWidget extends Widget {
         if (this.renderer == null) {
             this.renderer = Minecraft.getMinecraft().getRenderManager().getEntityRenderObject(entity);
         }
-        GlStateManager.pushAttrib();
         GlStateManager.pushMatrix();
         {
             double offset = (dvdZone * (interpolation * SQRT_3 * 0.2)) % (dvdZone * 2);
@@ -99,10 +98,10 @@ public class RocketRenderWidget extends Widget {
             GlStateManager.disableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE,
                     GL11.GL_ZERO);
+            GL14.glBlendColor(0f, 0f, 0f, 0f);
             GlStateManager.color(1f, 1f, 1f, 1f);
             GlStateManager.colorMask(true, true, true, true);
         }
         GlStateManager.popMatrix();
-        GlStateManager.popAttrib();
     }
 }

@@ -1,34 +1,23 @@
 package supersymmetry.client.shaders.space.atmosphere;
 
 import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import supersymmetry.SusyConfig;
 import supersymmetry.api.space.render.AtmosphereParams;
 import supersymmetry.client.shaders.ShaderManager;
 import supersymmetry.client.shaders.util.ShaderUtils;
 
 public final class AtmosphereLuts {
 
-    private static final int TRANSMITTANCE_WIDTH = 256;
-    private static final int TRANSMITTANCE_HEIGHT = 64;
-    private static final int MULTI_SCATTER_SIZE = 32;
-    public static final int SKY_VIEW_WIDTH = 512;
-    public static final int SKY_VIEW_HEIGHT = 256;
-    public static final int AERIAL_PERSPECTIVE_WIDTH = 96;
-    public static final int AERIAL_PERSPECTIVE_HEIGHT = 96;
-    public static final int AERIAL_PERSPECTIVE_DEPTH = 32;
-    private static final IntBuffer INT_BUF_16 = BufferUtils.createIntBuffer(16);
-    private static final ByteBuffer BYTE_BUF_16 = BufferUtils.createByteBuffer(16);
     private static final Map<Key, Entry> CACHE = new HashMap<>();
 
     private AtmosphereLuts() {}
@@ -54,8 +43,8 @@ public final class AtmosphereLuts {
 
     private static Entry build(AtmosphereParams params) {
         Entry entry = new Entry();
-        entry.transmittance = createTexture(TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT);
-        entry.multiScatter = createTexture(MULTI_SCATTER_SIZE, MULTI_SCATTER_SIZE);
+        entry.transmittance = createTexture(SusyConfig.Atmosphere.transmittanceWidth, SusyConfig.Atmosphere.transmittanceHeight);
+        entry.multiScatter = createTexture(SusyConfig.Atmosphere.multiScatterSize, SusyConfig.Atmosphere.multiScatterSize);
         boolean okT = renderTransmittance(entry.transmittance, params);
         boolean okM = okT && renderMultiScatter(entry.multiScatter, entry.transmittance, params);
         entry.valid = okT && okM;
@@ -67,7 +56,6 @@ public final class AtmosphereLuts {
     }
 
     public static int createTexture2D(int width, int height) {
-        int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int tex = GL11.glGenTextures();
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -75,13 +63,12 @@ public final class AtmosphereLuts {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, height, 0, GL11.GL_RGBA, GL11.GL_FLOAT,
-                (java.nio.ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
+                (ByteBuffer) null);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         return tex;
     }
 
     public static int createTexture3D(int width, int height, int depth) {
-        int prevTex = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
         int tex = GL11.glGenTextures();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, tex);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -90,19 +77,19 @@ public final class AtmosphereLuts {
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA16F, width, height, depth, 0, GL11.GL_RGBA, GL11.GL_FLOAT,
-                (java.nio.ByteBuffer) null);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, prevTex);
+                (ByteBuffer) null);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return tex;
     }
 
     private static boolean renderTransmittance(int texture, AtmosphereParams params) {
-        return renderToTexture(texture, TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT, "lut.vert",
+        return renderToTexture(texture, SusyConfig.Atmosphere.transmittanceWidth, SusyConfig.Atmosphere.transmittanceHeight, "lut.vert",
                 "atmosphere_transmittance.frag",
                 program -> setMediumUniforms(program, params));
     }
 
     private static boolean renderMultiScatter(int texture, int transmittanceTexture, AtmosphereParams params) {
-        return renderToTexture(texture, MULTI_SCATTER_SIZE, MULTI_SCATTER_SIZE, "lut.vert",
+        return renderToTexture(texture, SusyConfig.Atmosphere.multiScatterSize, SusyConfig.Atmosphere.multiScatterSize, "lut.vert",
                 "atmosphere_multiscatter.frag",
                 program -> {
                     setMediumUniforms(program, params);
@@ -118,43 +105,13 @@ public final class AtmosphereLuts {
         int program = ShaderManager.getRawProgram(vert, frag);
         if (program <= 0) return false;
 
-        int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int prevFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        INT_BUF_16.clear();
-        GL11.glGetInteger(GL11.GL_VIEWPORT, INT_BUF_16);
-        int prevViewport0 = INT_BUF_16.get(0);
-        int prevViewport1 = INT_BUF_16.get(1);
-        int prevViewport2 = INT_BUF_16.get(2);
-        int prevViewport3 = INT_BUF_16.get(3);
-        boolean prevScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        boolean prevDepth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        boolean prevBlend = GL11.glIsEnabled(GL11.GL_BLEND);
-        boolean prevCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        boolean prevAlphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
-        BYTE_BUF_16.clear();
-        GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, BYTE_BUF_16);
-        boolean prevColorR = BYTE_BUF_16.get(0) != 0;
-        boolean prevColorG = BYTE_BUF_16.get(1) != 0;
-        boolean prevColorB = BYTE_BUF_16.get(2) != 0;
-        boolean prevColorA = BYTE_BUF_16.get(3) != 0;
-        int prevActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE1);
-        int prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-
         int fbo = GL30.glGenFramebuffers();
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
         GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
         int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
         if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
-            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
             GL30.glDeleteFramebuffers(fbo);
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0);
-            GL13.glActiveTexture(prevActiveTexture);
             return false;
         }
 
@@ -169,31 +126,15 @@ public final class AtmosphereLuts {
         GL20.glUseProgram(program);
         configurer.configure(program);
         ShaderUtils.drawFullScreenQuad();
-        GL20.glUseProgram(prevProgram);
+        GL20.glUseProgram(0);
 
         GL13.glActiveTexture(GL13.GL_TEXTURE1);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0);
-        GL11.glColorMask(prevColorR, prevColorG, prevColorB, prevColorA);
-        setEnabled(GL11.GL_SCISSOR_TEST, prevScissor);
-        setEnabled(GL11.GL_DEPTH_TEST, prevDepth);
-        setEnabled(GL11.GL_BLEND, prevBlend);
-        setEnabled(GL11.GL_CULL_FACE, prevCull);
-        setEnabled(GL11.GL_ALPHA_TEST, prevAlphaTest);
-        GL11.glViewport(prevViewport0, prevViewport1, prevViewport2, prevViewport3);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
         GL30.glDeleteFramebuffers(fbo);
-        GL13.glActiveTexture(prevActiveTexture);
         return true;
-    }
-
-    private static void setEnabled(int cap, boolean enabled) {
-        if (enabled) {
-            GL11.glEnable(cap);
-        } else {
-            GL11.glDisable(cap);
-        }
     }
 
     private static void setMediumUniforms(int program, AtmosphereParams params) {
